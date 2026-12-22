@@ -1,0 +1,73 @@
+fileFormatVersion: 2
+guid: 899c10035d2ee3d56a1b91750da48291
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/scene.bin
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/scene.bin
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Ceiling_baseColor.jpeg
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Ceiling_baseColor.jpeg
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Ceiling_metallicRoughness.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Ceiling_metallicRoughness.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Ceiling_normal.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Ceiling_normal.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint01_baseColor.jpeg
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint01_baseColor.jpeg
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint01_metallicRoughness.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint01_metallicRoughness.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint01_normal.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint01_normal.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Trim_baseColor.jpeg
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Trim_baseColor.jpeg
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Trim_metallicRoughness.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Trim_metallicRoughness.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Trim_normal.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Trim_normal.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint02_baseColor.jpeg
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/WallPaint02_baseColor.jpeg
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Floor_baseColor.jpeg
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Floor_baseColor.jpeg
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Floor_metallicRoughness.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Floor_metallicRoughness.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Floor_normal.png
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Floor_normal.png
+  - type: 1
+    originalUri: Assets/MAP/abandoned_room_interior_style_5/textures/Glass_baseColor.jpeg
+    assetPath: Assets/MAP/abandoned_room_interior_style_5/textures/Glass_baseColor.jpeg
+  reportItems: []

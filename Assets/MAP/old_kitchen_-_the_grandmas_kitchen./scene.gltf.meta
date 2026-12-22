@@ -1,0 +1,302 @@
+fileFormatVersion: 2
+guid: fb7ed84cae0ec1c8ab41d1eecab63d1a
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./scene.bin
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./scene.bin
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoir_pates_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Plafond_plancher_wall_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Standardmaterial_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/Armoire_tirroirs_doorsdown_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoir_body_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/armoire_doors_up_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_emissive.jpeg
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_emissive.jpeg
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/bottles_lamp_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/cafetiere_book_lavemain_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/carten_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/door_window_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_body_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/e_oven_doors_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/espumador_cucharon_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/poiles_crochet_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/table_chaises_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_bare_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_body_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_door_support_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_doors_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_oven_pates_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/w_wall_plateform_occlusion.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_diffuse.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_diffuse.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_specularGlossiness.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_specularGlossiness.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_normal.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_normal.png
+  - type: 1
+    originalUri: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_occlusion.png
+    assetPath: Assets/MAP/old_kitchen_-_the_grandmas_kitchen./textures/wood_cubo_occlusion.png
+  reportItems:
+  - type: 2
+    code: 20
+    messages:
+    - KHR_materials_emissive_strength
