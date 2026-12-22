@@ -252,4 +252,26 @@ public class FPSController : NetworkBehaviour
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !locked;
     }
+        public void Teleport(Vector3 targetPosition, Quaternion targetRotation)
+    {
+        if (controller == null)
+            controller = GetComponent<CharacterController>();
+
+        bool wasEnabled = controller.enabled;
+        controller.enabled = false;
+
+        transform.position = targetPosition;
+        transform.rotation = Quaternion.Euler(0f, targetRotation.eulerAngles.y, 0f);
+
+        velocity = Vector3.zero;
+        xRotation = 0f;
+        currentTilt = 0f;
+        bobTimer = 0f;
+
+        if (playerCamera != null)
+            playerCamera.transform.localRotation = Quaternion.identity;
+
+        controller.enabled = wasEnabled;
+    }
+
 }
