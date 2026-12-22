@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class DisplaySettings : MonoBehaviour
 {
+    public static DisplaySettings Instance { get; private set; }
+
     public enum FpsPreset
     {
         FPS_30 = 30,
@@ -41,8 +43,15 @@ public class DisplaySettings : MonoBehaviour
     private float currentFps = 0f;
     private GUIStyle fpsStyle;
 
+    // --- Getters for Pause Menu ---
+    public bool EnableVSync => enableVSync;
+    public FpsPreset CurrentFpsPreset => fpsPreset;
+    public int CustomFpsLimit => customFpsLimit;
+    public bool ShowFpsCounter => showFpsCounter;
+
     void Awake()
     {
+        Instance = this;
         ApplyDisplaySettings();
     }
 

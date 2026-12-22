@@ -4,6 +4,8 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class FPSController : NetworkBehaviour
 {
+    public static FPSController LocalInstance { get; private set; }
+
     public enum SprintMode { Hold, Toggle }
 
     [Header("References")]
@@ -57,6 +59,16 @@ public class FPSController : NetworkBehaviour
 
     private bool isSprinting = false;
     private bool isCrouching = false;
+    private bool isMenuOpen = false;
+
+    // --- Getters for Pause Menu ---
+    public float MouseSensitivity => mouseSensitivity;
+    public bool InvertY => invertY;
+    public float FieldOfView => fieldOfView;
+    public bool EnableViewBobbing => enableViewBobbing;
+    public float BobIntensity => bobIntensity;
+    public bool EnableStrafeTilt => enableStrafeTilt;
+    public SprintMode CurrentSprintMode => sprintMode;
 
     public override void OnNetworkSpawn()
     {
@@ -74,6 +86,8 @@ public class FPSController : NetworkBehaviour
             if (audioListener != null) audioListener.enabled = false;
             return;
         }
+
+        LocalInstance = this;
 
         // Remember bottom of the capsule so crouch/stand keeps feet pinned to the ground
         capsuleBottomY = controller.center.y - (controller.height * 0.5f);
@@ -99,13 +113,14 @@ public class FPSController : NetworkBehaviour
     {
         if (!IsOwner) return;
 
-        if (Input.GetKeyDown(KeyCode.Escape))
-            SetCursorLocked(false);
-
-        HandleLook();
         HandleCrouch();
-        HandleMove();
-        HandleViewBobAndTilt();
+
+        if (!isMenuOpen)
+        {
+            HandleLook();
+            HandleMove();
+            HandleViewBobAndTilt();
+        }
     }
 
     void HandleLook()
@@ -125,7 +140,7 @@ public class FPSController : NetworkBehaviour
     {
         if (!enableCrouch) return;
 
-        if (Input.GetKeyDown(crouchKey) || Input.GetKeyDown(KeyCode.LeftControl))
+        if (!isMenuOpen && (Input.GetKeyDown(crouchKey) || Input.GetKeyDown(KeyCode.LeftControl)))
         {
             isCrouching = !isCrouching;
             if (isCrouching) isSprinting = false;
@@ -225,6 +240,12 @@ public class FPSController : NetworkBehaviour
     public void SetBobIntensity(float intensity) => bobIntensity = Mathf.Clamp(intensity, 0f, 1.5f);
     public void SetStrafeTilt(bool enabled) => enableStrafeTilt = enabled;
     public void SetSprintMode(int modeIndex) => sprintMode = (SprintMode)Mathf.Clamp(modeIndex, 0, 1);
+
+    public void SetMenuOpen(bool open)
+    {
+        isMenuOpen = open;
+        SetCursorLocked(!open);
+    }
 
     public void SetCursorLocked(bool locked)
     {
