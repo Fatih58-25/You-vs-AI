@@ -7,7 +7,7 @@ public class FlashlightController : NetworkBehaviour
 
     [Header("References")]
     [SerializeField] private Light flashlightLight;
-    [SerializeField] private GameObject flashlightModel; // Opsiyonel: kameranın önündeki fener 3D modeli
+    [SerializeField] private GameObject flashlightModel;
 
     [Header("Controls")]
     [SerializeField] private KeyCode toggleKey = KeyCode.F;
@@ -15,7 +15,7 @@ public class FlashlightController : NetworkBehaviour
 
     [Header("Battery Settings")]
     [SerializeField] private float maxBattery = 100f;
-    [SerializeField] private float drainDurationSeconds = 150f; // 150 sn = 2.5 dakika sürekli kullanım
+    [SerializeField] private float drainDurationSeconds = 150f;
     [SerializeField] [Range(0.05f, 0.5f)] private float lowBatteryThreshold = 0.25f;
 
     [Header("Light & Flicker")]
@@ -34,9 +34,21 @@ public class FlashlightController : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    public NetworkVariable<bool> HasFlashlightNetwork = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    public NetworkVariable<bool> IsLowBatteryNetwork = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
     public bool IsOn => IsOnNetwork.Value;
     public float BatteryPercent => Mathf.Clamp01(currentBattery / maxBattery);
-    public bool IsLowBattery => BatteryPercent <= lowBatteryThreshold;
+    public bool IsLowBattery => IsOwner ? (BatteryPercent <= lowBatteryThreshold) : IsLowBatteryNetwork.Value;
 
     private float currentBattery;
     private float flickerSeed;
@@ -53,6 +65,10 @@ public class FlashlightController : NetworkBehaviour
             defaultModelLocalPos = flashlightModel.transform.localPosition;
 
         IsOnNetwork.OnValueChanged += OnFlashlightStateChanged;
+        HasFlashlightNetwork.OnValueChanged += OnHasFlashlightChanged;
+
+        // Tüm oyuncularda başlangıç durumunu uygula
+        ApplyModelState(HasFlashlightNetwork.Value);
         ApplyLightState(IsOnNetwork.Value);
 
         if (!IsOwner) return;
@@ -68,6 +84,7 @@ public class FlashlightController : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         IsOnNetwork.OnValueChanged -= OnFlashlightStateChanged;
+        HasFlashlightNetwork.OnValueChanged -= OnHasFlashlightChanged;
 
         if (IsOwner && inventory != null)
         {
@@ -83,6 +100,17 @@ public class FlashlightController : NetworkBehaviour
         ApplyLightState(newValue);
     }
 
+    private void OnHasFlashlightChanged(bool previousValue, bool newValue)
+    {
+        ApplyModelState(newValue);
+    }
+
+    private void ApplyModelState(bool hasFlashlight)
+    {
+        if (flashlightModel != null)
+            flashlightModel.SetActive(hasFlashlight);
+    }
+
     private void ApplyLightState(bool on)
     {
         if (flashlightLight != null)
@@ -94,13 +122,22 @@ public class FlashlightController : NetworkBehaviour
 
     void Update()
     {
+        // Işık titremesi ve kısılması TÜM oyuncularda çalışsın
+        if (IsOnNetwork.Value && flashlightLight != null)
+        {
+            UpdateLightIntensity();
+        }
+
         if (!IsOwner) return;
 
         bool hasFlashlight = inventory != null && inventory.HasFlashlight();
 
-        // Feneri bıraktıysa veya envanterde yoksa ışığı ve modeli kapat
-        if (flashlightModel != null)
-            flashlightModel.SetActive(hasFlashlight);
+        // Feneri aldığında veya bıraktığında diğer oyunculara bildir
+        if (hasFlashlight != HasFlashlightNetwork.Value)
+        {
+            ApplyModelState(hasFlashlight);
+            SetHasFlashlightServerRpc(hasFlashlight);
+        }
 
         if (!hasFlashlight)
         {
@@ -134,7 +171,7 @@ public class FlashlightController : NetworkBehaviour
             }
         }
 
-        // Pil tüketimi ve düşük pil titreme efekti
+        // Pil tüketimi (sadece sahibi hesaplar)
         if (IsOnNetwork.Value)
         {
             float drainPerSec = maxBattery / Mathf.Max(1f, drainDurationSeconds);
@@ -144,10 +181,13 @@ public class FlashlightController : NetworkBehaviour
             {
                 SetFlashlightServerRpc(false);
             }
-            else if (flashlightLight != null)
-            {
-                UpdateLightIntensity();
-            }
+        }
+
+        // Düşük pil durumunu ağa bildir (diğer oyuncular da titremeyi görsün)
+        bool isLowNow = BatteryPercent <= lowBatteryThreshold;
+        if (isLowNow != IsLowBatteryNetwork.Value)
+        {
+            SetLowBatteryServerRpc(isLowNow);
         }
 
         // Opsiyonel: elde duran fener modeli için hafif gecikmeli dönüş (sway)
@@ -162,14 +202,14 @@ public class FlashlightController : NetworkBehaviour
 
     private void UpdateLightIntensity()
     {
-        if (!IsLowBattery)
+        bool low = IsOwner ? (BatteryPercent <= lowBatteryThreshold) : IsLowBatteryNetwork.Value;
+        if (!low)
         {
             flashlightLight.intensity = Mathf.Lerp(flashlightLight.intensity, baseIntensity, Time.deltaTime * 10f);
             return;
         }
 
-        // Pil %25 altına inince kademeli kısılma + organik titreme (flicker)
-        float lowFactor = Mathf.InverseLerp(0f, lowBatteryThreshold, BatteryPercent);
+        float lowFactor = IsOwner ? Mathf.InverseLerp(0f, lowBatteryThreshold, BatteryPercent) : 0.4f;
         float dimmedBase = Mathf.Lerp(baseIntensity * minLowIntensityFactor, baseIntensity * 0.85f, lowFactor);
 
         float noise = Mathf.PerlinNoise(Time.time * flickerSpeed, flickerSeed);
@@ -182,10 +222,10 @@ public class FlashlightController : NetworkBehaviour
     {
         if (inventory == null) return;
 
-        // Outlast mantığı: pil tam doluyken bile R basarsan 1 pil harcanıp boşa gider
         if (inventory.TryConsumeBattery())
         {
             currentBattery = maxBattery;
+            if (IsLowBatteryNetwork.Value) SetLowBatteryServerRpc(false);
             Debug.Log("[Flashlight] Pil değiştirildi (%100).");
         }
         else
@@ -202,7 +242,6 @@ public class FlashlightController : NetworkBehaviour
         bool isBattery = lowerName.Contains("battery") || lowerName.Contains("pil");
         if (!isBattery) return;
 
-        // Fener varsa pili harca ve şarjı %100 yap (tam dolu olsa bile boşa gider)
         if (!inventory.HasFlashlight())
         {
             Debug.Log("[Flashlight] El fenerin yok!");
@@ -210,6 +249,7 @@ public class FlashlightController : NetworkBehaviour
         }
 
         currentBattery = maxBattery;
+        if (IsLowBatteryNetwork.Value) SetLowBatteryServerRpc(false);
         inventory.ConsumeItemAt(slotIndex, 1);
         Debug.Log("[Flashlight] Envanterden pil takıldı (%100).");
     }
@@ -220,12 +260,23 @@ public class FlashlightController : NetworkBehaviour
         IsOnNetwork.Value = on;
     }
 
+    [ServerRpc]
+    private void SetHasFlashlightServerRpc(bool has)
+    {
+        HasFlashlightNetwork.Value = has;
+    }
+
+    [ServerRpc]
+    private void SetLowBatteryServerRpc(bool low)
+    {
+        IsLowBatteryNetwork.Value = low;
+    }
+
     void OnGUI()
     {
         if (!IsOwner || inventory == null || inventory.IsOpen) return;
         if (!inventory.HasFlashlight()) return;
 
-        // Sadece pil azken ve envanterde pil varken sade bir uyarı göster
         if (IsLowBattery && inventory.HasBattery())
         {
             if (promptStyle == null)
