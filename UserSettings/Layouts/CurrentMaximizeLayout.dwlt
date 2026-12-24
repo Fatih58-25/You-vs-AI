@@ -24,7 +24,7 @@ MonoBehaviour:
   m_MinSize: {x: 300, y: 100}
   m_MaxSize: {x: 24288, y: 16192}
   vertical: 0
-  controlID: 5547
+  controlID: 9594
   draggingID: 0
 --- !u!114 &2
 MonoBehaviour:
@@ -153,7 +153,7 @@ MonoBehaviour:
   m_MinSize: {x: 200, y: 100}
   m_MaxSize: {x: 16192, y: 16192}
   vertical: 1
-  controlID: 5502
+  controlID: 9595
   draggingID: 0
 --- !u!114 &4
 MonoBehaviour:
@@ -179,7 +179,7 @@ MonoBehaviour:
   m_MinSize: {x: 200, y: 50}
   m_MaxSize: {x: 16192, y: 8096}
   vertical: 0
-  controlID: 5493
+  controlID: 9596
   draggingID: 0
 --- !u!114 &5
 MonoBehaviour:
@@ -200,8 +200,8 @@ MonoBehaviour:
     y: 0
     width: 431
     height: 716
-  m_MinSize: {x: 200, y: 200}
-  m_MaxSize: {x: 4000, y: 4000}
+  m_MinSize: {x: 201, y: 226}
+  m_MaxSize: {x: 4001, y: 4026}
   m_ActualView: {fileID: 6}
   m_Panes:
   - {fileID: 6}
@@ -248,7 +248,7 @@ MonoBehaviour:
       scrollPos: {x: 0, y: 0}
       m_SelectedIDs: 
       m_LastClickedID: 0
-      m_ExpandedIDs: 16deffff2edeffff3adeffff72deffffb2deffffa2dffffff6dfffff0ae0ffff22e0ffff26e0ffff2ae0ffff2ee0ffffcef2ffff18fbffff
+      m_ExpandedIDs: 14fbffff
       m_RenameOverlay:
         m_UserAcceptedRename: 0
         m_Name: 
@@ -824,9 +824,9 @@ MonoBehaviour:
   m_AudioPlay: 0
   m_DebugDrawModesUseInteractiveLightBakingData: 0
   m_Position:
-    m_Target: {x: 81.24041, y: -4.993194, z: -45.063286}
+    m_Target: {x: -6.6609216, y: 0.31964606, z: -4.5686607}
     speed: 2
-    m_Value: {x: 81.24041, y: -4.993194, z: -45.063286}
+    m_Value: {x: -6.6609216, y: 0.31964606, z: -4.5686607}
   m_RenderMode: 0
   m_CameraMode:
     drawMode: 0
@@ -872,13 +872,13 @@ MonoBehaviour:
     m_GridAxis: 1
     m_gridOpacity: 0.5
   m_Rotation:
-    m_Target: {x: -0.02268856, y: 0.9765788, z: -0.17004332, w: -0.1301438}
+    m_Target: {x: 0.000041794152, y: 1.0000169, z: 0.012452166, w: -0.005702897}
     speed: 2
-    m_Value: {x: -0.022687733, y: 0.9765431, z: -0.17003712, w: -0.13013905}
+    m_Value: {x: 0.000041789524, y: 0.9999062, z: 0.012450786, w: -0.0057022655}
   m_Size:
-    m_Target: 10
+    m_Target: 0.8660254
     speed: 2
-    m_Value: 10
+    m_Value: 0.8660254
   m_Ortho:
     m_Target: 0
     speed: 2
@@ -984,8 +984,8 @@ MonoBehaviour:
     y: 716
     width: 1537
     height: 330
-  m_MinSize: {x: 231, y: 276}
-  m_MaxSize: {x: 10001, y: 10026}
+  m_MinSize: {x: 230, y: 250}
+  m_MaxSize: {x: 10000, y: 10000}
   m_ActualView: {fileID: 11}
   m_Panes:
   - {fileID: 11}
@@ -1039,7 +1039,7 @@ MonoBehaviour:
     m_SkipHidden: 1
     m_SearchArea: 1
     m_Folders:
-    - Assets/MAP/among_us_map_3d_free
+    - Assets/Prefabs
     m_Globs: []
     m_ProductIds: 
     m_AnyWithAssetOrigin: 0
@@ -1049,16 +1049,16 @@ MonoBehaviour:
   m_ViewMode: 1
   m_StartGridSize: 96
   m_LastFolders:
-  - Assets/MAP/among_us_map_3d_free
+  - Assets/Prefabs
   m_LastFoldersGridSize: 96
   m_LastProjectPath: /home/fatih/Projects/You vs AI
   m_LockTracker:
     m_IsLocked: 0
   m_FolderTreeState:
     scrollPos: {x: 0, y: 0}
-    m_SelectedIDs: 50ac0000
-    m_LastClickedID: 44112
-    m_ExpandedIDs: 00000000f0aa000078ae000000ca9a3b
+    m_SelectedIDs: 50b50000
+    m_LastClickedID: 46416
+    m_ExpandedIDs: 00000000dab40000dcb4000000ca9a3b
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
@@ -1087,7 +1087,7 @@ MonoBehaviour:
     scrollPos: {x: 0, y: 0}
     m_SelectedIDs: 
     m_LastClickedID: 0
-    m_ExpandedIDs: 00000000f0aa000000ca9a3b
+    m_ExpandedIDs: 00000000dab40000dcb4000000ca9a3b
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
@@ -1113,10 +1113,10 @@ MonoBehaviour:
       m_Icon: {fileID: 0}
       m_ResourceFile: 
   m_ListAreaState:
-    m_SelectedInstanceIDs: 24b9ffff
-    m_LastClickedInstanceID: -18140
-    m_HadKeyboardFocusLastEvent: 0
-    m_ExpandedInstanceIDs: c62300003202010038cd000062ce00004a1701005ece0000a428010000ad00000cc000003eb1000040ad000080b20000a0760100a4760100661b010040b70500662c8b00
+    m_SelectedInstanceIDs: da990000
+    m_LastClickedInstanceID: 39386
+    m_HadKeyboardFocusLastEvent: 1
+    m_ExpandedInstanceIDs: c62300003202010038cd000062ce00004a1701005ece0000a428010000ad00000cc000003eb1000040ad000080b20000a0760100a4760100661b010040b70500662c8b001c5d0100fa5c0100
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
@@ -1249,7 +1249,7 @@ MonoBehaviour:
     m_CachedPref: 300.23212
     m_ControlHash: -371814159
     m_PrefName: Preview_InspectorPreview
-  m_LastInspectedObjectInstanceID: -18140
+  m_LastInspectedObjectInstanceID: 39386
   m_LastVerticalScrollValue: 0
   m_GlobalObjectId: 
   m_InspectorMode: 0

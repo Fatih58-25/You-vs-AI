@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01b63929b47ea25959d69941ae599cc5, type: 3}
+  m_Name: Item_medkit
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: medkit_01
+  itemName: First aid kit
+  description: First aid kit that recovers middle amount of health
+  itemType: 2
+  icon: {fileID: 21300000, guid: 715cc3126e65cf31998e010ec6c06baf, type: 3}
+  worldPrefab: {fileID: 5174026215047521211, guid: 04324616d37b2a94a88b53ea6f7c8d39, type: 3}
+  isStackable: 0
+  maxStack: 1
+  canUse: 1
+  canInspect: 1
+  canDrop: 1

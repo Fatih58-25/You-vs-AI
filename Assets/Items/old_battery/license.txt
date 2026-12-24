@@ -1,0 +1,11 @@
+Model Information:
+* title:	Old battery
+* source:	https://sketchfab.com/3d-models/old-battery-7c9306130cfb4d7f88685526612c5912
+* author:	macriciox (https://sketchfab.com/macriciox)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Old battery" (https://sketchfab.com/3d-models/old-battery-7c9306130cfb4d7f88685526612c5912) by macriciox (https://sketchfab.com/macriciox) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
