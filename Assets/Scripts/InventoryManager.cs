@@ -63,6 +63,13 @@ public class InventoryManager : NetworkBehaviour
     private bool isDraggingInspect = false;
     private float inspectRevealProgress = 0f;
 
+        private ItemData modernPreviewItem = null;
+    private bool isDraggingModernPreview = false;
+
+    private bool IsModernMode => DisplaySettings.Instance != null &&
+        DisplaySettings.Instance.CurrentInventoryStyle == DisplaySettings.InventoryStyle.Modern;
+
+
     private Vector2 lastInspectMousePos;
 
 
@@ -216,6 +223,25 @@ public class InventoryManager : NetworkBehaviour
             }
         }
         if (!IsOpen) return;
+
+                if (IsModernMode && !isPlacingPickup && !isInspecting)
+        {
+            ItemData desiredItem = (SelectedSlotIndex >= 0 && SelectedSlotIndex < SlotCount && !slots[SelectedSlotIndex].IsEmpty)
+                ? slots[SelectedSlotIndex].item
+                : null;
+
+            if (desiredItem != modernPreviewItem)
+            {
+                if (desiredItem != null)
+                    BuildPreviewForItem(desiredItem);
+                else
+                    CleanupPreview();
+            }
+
+            if (Input.GetKeyDown(KeyCode.R))
+                ResetInspectTransform();
+        }
+
 
                 if (isInspecting)
         {
@@ -422,6 +448,8 @@ public class InventoryManager : NetworkBehaviour
     private void BuildPreviewForItem(ItemData item)
     {
         CleanupPreview();
+                modernPreviewItem = item;
+
         if (item == null || item.worldPrefab == null) return;
 
         if (previewRT == null)
@@ -527,6 +555,9 @@ public class InventoryManager : NetworkBehaviour
 
         previewInstance = null;
         previewCamera = null;
+        modernPreviewItem = null;
+        isDraggingModernPreview = false;
+
     }
     #endregion
 
@@ -690,8 +721,11 @@ public class InventoryManager : NetworkBehaviour
         }
         else
         {
-            // Normal inventory mode: show the 4 Quick-Select cross (slots 1-4)
-            DrawQuickSlotsCross(leftCenterX, leftCenterY);
+                        if (IsModernMode)
+                DrawModernLeftPanel(leftCenterX, leftCenterY);
+            else
+                DrawQuickSlotsCross(leftCenterX, leftCenterY);
+
         }
 
         // 3. Pickup placement prompt above the 8-slot grid
@@ -741,14 +775,15 @@ public class InventoryManager : NetworkBehaviour
                         SwapSlots(movingFromSlot, i);
                         movingFromSlot = -1;
                     }
-                    else
+                                        else
                     {
                         SelectedSlotIndex = i;
-                        if (!slots[i].IsEmpty)
+                        if (!IsModernMode && !slots[i].IsEmpty)
                         {
                             contextMenuSlot = i;
                         }
                     }
+
                     e.Use();
                 }
                 else if (e.button == 1 && !isPlacingPickup) // Right click = quick move
@@ -791,7 +826,7 @@ public class InventoryManager : NetworkBehaviour
         DrawItemInfoPanel(gridStartX, gridStartY + gridHeight + 48f, gridWidth);
 
         // 6. Context Menu (Use / Examine / Drop) to the right of clicked slot
-        if (contextMenuSlot >= 0 && contextMenuSlot < SlotCount && !slots[contextMenuSlot].IsEmpty && !isInspecting)
+        if (!IsModernMode && contextMenuSlot >= 0 && contextMenuSlot < SlotCount && !slots[contextMenuSlot].IsEmpty && !isInspecting)
         {
             DrawContextMenu(slotRects[contextMenuSlot], contextMenuSlot, e);
         }
@@ -799,11 +834,14 @@ public class InventoryManager : NetworkBehaviour
         
 
         // 8. Bottom-right PC control hints
-        string hints = isPlacingPickup
+                string hints = isPlacingPickup
             ? "[LMB] Place    [Tab / Esc] Cancel"
             : movingFromSlot != -1
                 ? "[LMB] Swap Slot    [Esc] Cancel Move"
-                : "[RMB / M] Move    [LMB] Confirm    [Tab] Close";
+                : IsModernMode
+                    ? "[LMB Drag] Rotate    [Scroll] Zoom    [RMB / M] Move    [Tab] Close"
+                    : "[RMB / M] Move    [LMB] Confirm    [Tab] Close";
+
                 if (PlayerStats.LocalInstance != null && !isPlacingPickup)
         {
             GUIStyle statusStyle = new GUIStyle(titleStyle) { fontSize = 18, fontStyle = FontStyle.Bold };
@@ -865,6 +903,135 @@ public class InventoryManager : NetworkBehaviour
         Rect dot = new Rect(centerX - 3f, centerY - 3f, 6f, 6f);
         DrawRect(dot, new Color(0.75f, 0.75f, 0.75f, 0.55f));
     }
+
+        private void DrawModernLeftPanel(float centerX, float centerY)
+    {
+        if (SelectedSlotIndex < 0 || SelectedSlotIndex >= SlotCount || slots[SelectedSlotIndex].IsEmpty)
+            return;
+
+        ItemData item = slots[SelectedSlotIndex].item;
+        float viewSize = Mathf.Min(Screen.width * 0.34f, Screen.height * 0.50f);
+        Rect viewRect = new Rect(
+            centerX - viewSize * 0.5f,
+            centerY - viewSize * 0.58f,
+            viewSize,
+            viewSize
+        );
+
+        Event e = Event.current;
+
+        // Soldaki büyük 3D görünümü doğrudan fareyle döndürme / yakınlaştırma
+        if (previewCamera != null && previewInstance != null)
+        {
+            if (e.type == EventType.MouseDown && e.button == 0 && viewRect.Contains(e.mousePosition))
+            {
+                isDraggingModernPreview = true;
+                lastInspectMousePos = e.mousePosition;
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp && e.button == 0)
+            {
+                isDraggingModernPreview = false;
+            }
+            else if (e.type == EventType.MouseDrag && isDraggingModernPreview)
+            {
+                Vector2 delta = e.mousePosition - lastInspectMousePos;
+                lastInspectMousePos = e.mousePosition;
+
+                previewInstance.transform.Rotate(Vector3.up, -delta.x * inspectRotateSpeed, Space.World);
+                previewInstance.transform.Rotate(previewCamera.transform.right, delta.y * inspectRotateSpeed, Space.World);
+                e.Use();
+            }
+            else if (e.type == EventType.ScrollWheel && viewRect.Contains(e.mousePosition))
+            {
+                float minDist = inspectBaseDistance * inspectMinZoomFactor;
+                float maxDist = inspectBaseDistance * inspectMaxZoomFactor;
+                inspectCurrentDistance = Mathf.Clamp(
+                    inspectCurrentDistance + e.delta.y * inspectBaseDistance * inspectZoomSpeed * 0.15f,
+                    minDist,
+                    maxDist
+                );
+                previewCamera.transform.localPosition = new Vector3(0f, 0f, -inspectCurrentDistance);
+                previewCamera.transform.LookAt(previewStageRoot.transform.position);
+                e.Use();
+            }
+
+            previewCamera.Render();
+        }
+
+        if (previewRT != null)
+            GUI.DrawTexture(viewRect, previewRT, ScaleMode.ScaleToFit, true);
+        else if (item.icon != null)
+            GUI.DrawTexture(viewRect, item.icon.texture, ScaleMode.ScaleToFit, true);
+
+        // Eşya adı
+        Rect nameRect = new Rect(centerX - 180f, viewRect.yMax + 8f, 360f, 32f);
+        GUI.Label(nameRect, item.itemName, previewNameStyle);
+
+        // Altında yan yana büyük "Use" ve "Put Down" butonları (mevcut koyu RE temasına uyumlu)
+        float btnW = 152f;
+        float btnH = 48f;
+        float btnGap = 16f;
+        float btnY = nameRect.yMax + 34f;
+        float startX = centerX - (btnW + btnGap * 0.5f);
+
+        Rect useRect = new Rect(startX, btnY, btnW, btnH);
+        Rect dropRect = new Rect(startX + btnW + btnGap, btnY, btnW, btnH);
+
+        if (DrawModernActionButton(useRect, "Use", item.canUse, e))
+            ExecuteContextAction(SelectedSlotIndex, 0);
+
+        if (DrawModernActionButton(dropRect, "Drop", item.canDrop, e))
+            ExecuteContextAction(SelectedSlotIndex, 2);
+    }
+
+    private bool DrawModernActionButton(Rect r, string label, bool isEnabled, Event e)
+    {
+        bool hover = isEnabled && r.Contains(e.mousePosition);
+
+        Color bg = !isEnabled
+            ? new Color(0.09f, 0.09f, 0.10f, 0.48f)
+            : hover
+                ? menuHoverColor
+                : slotBgColor;
+
+        Color border = !isEnabled
+            ? new Color(0.32f, 0.32f, 0.34f, 0.45f)
+            : hover
+                ? selectedBorderColor
+                : slotBorderColor;
+
+        DrawRect(r, bg);
+        DrawBorder(r, border, hover ? 2f : 1f);
+
+        if (hover)
+        {
+            GUI.color = new Color(selectedBorderColor.r, selectedBorderColor.g, selectedBorderColor.b, 0.70f);
+            GUI.DrawTexture(r, softGlowBorderTex);
+            GUI.color = Color.white;
+        }
+
+        GUIStyle btnTextStyle = new GUIStyle(menuItemStyle)
+        {
+            fontSize = 18,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleCenter
+        };
+        btnTextStyle.normal.textColor = isEnabled
+            ? Color.white
+            : new Color(0.55f, 0.55f, 0.58f, 0.50f);
+
+        GUI.Label(r, label, btnTextStyle);
+
+        if (hover && e.type == EventType.MouseDown && e.button == 0)
+        {
+            e.Use();
+            return true;
+        }
+
+        return false;
+    }
+
 
     private void DrawSlot(Rect r, InventorySlot slot, int index, bool isSelected, bool isMovingSource, bool isHover, bool isQuickSlot = false)
     {

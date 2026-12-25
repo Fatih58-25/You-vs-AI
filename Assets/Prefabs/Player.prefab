@@ -567,10 +567,10 @@ MonoBehaviour:
   standingHeight: 2
   crouchingHeight: 1.15
   crouchTransitionSpeed: 8
-  mouseSensitivity: 5
+  mouseSensitivity: 4.2
   invertY: 0
   maxLookAngle: 85
-  fieldOfView: 80
+  fieldOfView: 60
   enableViewBobbing: 1
   bobIntensity: 1
   walkBobFrequency: 8

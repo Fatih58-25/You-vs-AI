@@ -21,6 +21,6 @@ MonoBehaviour:
   worldPrefab: {fileID: 2423073026030434638, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
   isStackable: 0
   maxStack: 1
-  canUse: 1
+  canUse: 0
   canInspect: 1
   canDrop: 1

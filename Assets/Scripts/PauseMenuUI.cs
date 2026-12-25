@@ -268,6 +268,20 @@ public class PauseMenuUI : MonoBehaviour
             GUILayout.Space(16);
             bool showFps = GUILayout.Toggle(display.ShowFpsCounter, "  Show FPS Counter", toggleStyle);
             if (showFps != display.ShowFpsCounter) display.SetShowFpsCounter(showFps);
+                        GUILayout.Space(22);
+            GUILayout.Label("INTERFACE", sectionStyle);
+            GUILayout.Space(8);
+            DrawLabelValueRow("Inventory Style", display.CurrentInventoryStyle.ToString());
+            GUILayout.Space(4);
+            GUILayout.BeginHorizontal();
+            GUIStyle legacyStyle = (display.CurrentInventoryStyle == DisplaySettings.InventoryStyle.Legacy) ? activeButtonStyle : buttonStyle;
+            GUIStyle modernStyle = (display.CurrentInventoryStyle == DisplaySettings.InventoryStyle.Modern) ? activeButtonStyle : buttonStyle;
+            if (GUILayout.Button("Legacy", legacyStyle, GUILayout.Height(32)))
+                display.SetInventoryStyle(DisplaySettings.InventoryStyle.Legacy);
+            if (GUILayout.Button("Modern", modernStyle, GUILayout.Height(32)))
+                display.SetInventoryStyle(DisplaySettings.InventoryStyle.Modern);
+            GUILayout.EndHorizontal();
+
         }
         else
         {

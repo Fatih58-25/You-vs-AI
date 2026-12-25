@@ -21,6 +21,12 @@ public class DisplaySettings : MonoBehaviour
         BottomLeft,
         BottomRight
     }
+        public enum InventoryStyle
+    {
+        Legacy = 0,
+        Modern = 1
+    }
+
 
     [Header("Frame Rate & VSync")]
     [SerializeField] private bool enableVSync = false;
@@ -33,6 +39,9 @@ public class DisplaySettings : MonoBehaviour
     [SerializeField] [Range(10, 32)] private int fontSize = 18;
     [SerializeField] private Color textColor = Color.green;
     [SerializeField] private float refreshInterval = 0.25f;
+
+    [Header("Inventory UI")]
+    [SerializeField] private InventoryStyle inventoryStyle = InventoryStyle.Modern;
 
     [Header("Runtime Test")]
     [Tooltip("Applies changes immediately when tweaked in the Inspector during Play Mode.")]
@@ -48,10 +57,14 @@ public class DisplaySettings : MonoBehaviour
     public FpsPreset CurrentFpsPreset => fpsPreset;
     public int CustomFpsLimit => customFpsLimit;
     public bool ShowFpsCounter => showFpsCounter;
+    public InventoryStyle CurrentInventoryStyle => inventoryStyle;
+
 
     void Awake()
     {
         Instance = this;
+        inventoryStyle = (InventoryStyle)PlayerPrefs.GetInt("InventoryStyle", (int)inventoryStyle);
+
         ApplyDisplaySettings();
     }
 
@@ -149,4 +162,12 @@ public class DisplaySettings : MonoBehaviour
         timeAccumulator = 0f;
         frameCount = 0;
     }
+
+        public void SetInventoryStyle(InventoryStyle style)
+    {
+        inventoryStyle = style;
+        PlayerPrefs.SetInt("InventoryStyle", (int)style);
+        PlayerPrefs.Save();
+    }
+
 }
