@@ -84,6 +84,7 @@ public class MatchManager : NetworkBehaviour
     {
         if (IsServer)
         {
+            NetworkManager.Singleton.ConnectionApprovalCallback += ApprovalCheck;
             NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
 
             // Place the host into the lobby immediately on spawn
@@ -95,12 +96,15 @@ public class MatchManager : NetworkBehaviour
     {
         if (IsServer && NetworkManager.Singleton != null)
         {
+            NetworkManager.Singleton.ConnectionApprovalCallback -= ApprovalCheck;
             NetworkManager.Singleton.OnClientConnectedCallback -= OnClientConnected;
         }
     }
 
     private void OnClientConnected(ulong clientId)
     {
+                if (clientId == NetworkManager.Singleton.LocalClientId) return;
+
         if (!IsServer) return;
 
         // If a player joins during Lobby or Countdown, place them in the lobby
@@ -108,6 +112,29 @@ public class MatchManager : NetworkBehaviour
         {
             StartCoroutine(DelayedLobbyTeleport(clientId));
         }
+    }
+
+    private void ApprovalCheck(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
+    {
+        // Host kendi kendine bağlanırken her zaman onay ver
+        if (request.ClientNetworkId == NetworkManager.Singleton.LocalClientId)
+        {
+            response.Approved = true;
+            response.CreatePlayerObject = true;
+            return;
+        }
+
+        // Geri sayım başladıysa veya oyun oynanıyorsa reddet
+        if (currentState.Value == MatchState.Countdown || currentState.Value == MatchState.Playing)
+        {
+            response.Approved = false;
+            response.CreatePlayerObject = false;
+            response.Reason = "Game already started!";
+            return;
+        }
+
+        response.Approved = true;
+        response.CreatePlayerObject = true;
     }
 
     private IEnumerator DelayedLobbyTeleport(ulong clientId)

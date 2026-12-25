@@ -25,6 +25,8 @@ public class RelayManager : MonoBehaviour
     public bool IsBusy { get; private set; } = false;
 
     private bool servicesInitialized = false;
+    private bool disconnectHooked = false;
+
 
     void Awake()
     {
@@ -55,6 +57,55 @@ public class RelayManager : MonoBehaviour
         servicesInitialized = true;
     }
 
+        public void EnsureDisconnectHook()
+    {
+        if (disconnectHooked || NetworkManager.Singleton == null) return;
+        NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnected;
+        disconnectHooked = true;
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (NetworkManager.Singleton == null) return;
+
+        // Sadece yerel oyuncunun kendisi koptuğunda UI'ı ve fareyi sıfırla
+        if (clientId == NetworkManager.Singleton.LocalClientId || !NetworkManager.Singleton.IsClient)
+        {
+            string reason = NetworkManager.Singleton.DisconnectReason;
+            StatusMessage = string.IsNullOrEmpty(reason) ? "Disconnected from room." : reason;
+            CurrentJoinCode = string.Empty;
+            IsBusy = false;
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+
+    public void LeaveRoom()
+    {
+        CurrentJoinCode = string.Empty;
+        StatusMessage = "Left the room.";
+        IsBusy = false;
+
+        if (NetworkManager.Singleton != null &&
+            (NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer))
+        {
+            NetworkManager.Singleton.Shutdown();
+        }
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void OnDestroy()
+    {
+        if (disconnectHooked && NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
+        }
+    }
+
+
     private UnityTransport GetTransport()
     {
         if (NetworkManager.Singleton == null)
@@ -81,6 +132,8 @@ public class RelayManager : MonoBehaviour
             string joinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
 
             UnityTransport transport = GetTransport();
+                    EnsureDisconnectHook();
+
             if (transport == null) return null;
 
             transport.SetHostRelayData(
@@ -135,6 +188,8 @@ public class RelayManager : MonoBehaviour
             JoinAllocation joinAllocation = await RelayService.Instance.JoinAllocationAsync(joinCode);
 
             UnityTransport transport = GetTransport();
+                    EnsureDisconnectHook();
+
             if (transport == null) return false;
 
             transport.SetClientRelayData(
@@ -174,6 +229,8 @@ public class RelayManager : MonoBehaviour
     public void StartLanHost(ushort? portOverride = null)
     {
         UnityTransport transport = GetTransport();
+                EnsureDisconnectHook();
+
         if (transport == null) return;
 
         ushort port = portOverride ?? defaultLanPort;
@@ -188,6 +245,8 @@ public class RelayManager : MonoBehaviour
     public void StartLanClient(string address = null, ushort? portOverride = null)
     {
         UnityTransport transport = GetTransport();
+                EnsureDisconnectHook();
+
         if (transport == null) return;
 
         string targetIp = string.IsNullOrWhiteSpace(address) ? defaultLanAddress : address.Trim();

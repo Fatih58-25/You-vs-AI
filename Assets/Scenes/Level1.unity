@@ -1066,6 +1066,7 @@ MonoBehaviour:
   fontSize: 18
   textColor: {r: 0, g: 1, b: 0, a: 1}
   refreshInterval: 0.25
+  inventoryStyle: 1
   applyOnValidate: 1
 --- !u!4 &1250864481
 Transform:
@@ -1161,6 +1162,75 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7828445242508513066}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1438861915
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1087114475509432422, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 478585222
+      objectReference: {fileID: 0}
+    - target: {fileID: 1087114475509432422, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 1840016043
+      objectReference: {fileID: 0}
+    - target: {fileID: 2423073026030434638, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_Name
+      value: Flashlight (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 2423073026030434638, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -3.677
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.104
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -12.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.69683295
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.66028816
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0.11813675
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.25394315
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 59.341
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -78.676
+      objectReference: {fileID: 0}
+    - target: {fileID: 3677519696255358657, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: -90.105
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5a57837a27d41fb98bfe3a48223fd8aa, type: 3}
 --- !u!1 &1548007405 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2155435246489130321, guid: c16ada8d48315f634a94961f5d28b6b0, type: 3}
@@ -1320,7 +1390,7 @@ MonoBehaviour:
       - {fileID: 11400000, guid: 37c9dff7ce3f35c9f8ea8e1eeabc6ebe, type: 2}
     TickRate: 30
     ClientConnectionBufferTimeout: 10
-    ConnectionApproval: 0
+    ConnectionApproval: 1
     ConnectionData: 
     EnableTimeResync: 0
     TimeResyncInterval: 30
@@ -7600,6 +7670,7 @@ SceneRoots:
   - {fileID: 7828445242508513066}
   - {fileID: 6456394661225672659}
   - {fileID: 4037992964556582459}
+  - {fileID: 1438861915}
   - {fileID: 8706021912206836087}
   - {fileID: 3863389229847494935}
   - {fileID: 2960266277284498566}

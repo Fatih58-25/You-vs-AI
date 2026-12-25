@@ -66,6 +66,19 @@ public class InventoryManager : NetworkBehaviour
         private ItemData modernPreviewItem = null;
     private bool isDraggingModernPreview = false;
 
+        [Header("Quick-Slot HUD Popup (Legacy)")]
+    [SerializeField] private float quickHudScale = 0.68f;
+    [SerializeField] private float quickHudOffsetX = 95f;  
+    [SerializeField] private float quickHudOffsetY = 115f;
+    [SerializeField] private float quickHudHoldDuration = 1.6f;
+    [SerializeField] private float quickHudFadeInSpeed = 12f;
+    [SerializeField] private float quickHudFadeOutSpeed = 2.8f;
+
+    private float quickHudAlpha = 0f;
+    private float quickHudTimer = 0f;
+    private Texture2D mouseWheelIconTex;
+
+
     private bool IsModernMode => DisplaySettings.Instance != null &&
         DisplaySettings.Instance.CurrentInventoryStyle == DisplaySettings.InventoryStyle.Modern;
 
@@ -122,6 +135,8 @@ public class InventoryManager : NetworkBehaviour
     private Texture2D cursorArrowTex;
 
     private Texture2D softGlowBorderTex;
+    private Texture2D rightFadeTex;
+
     private Vector2 currentArrowPos;
     private bool arrowPosInitialized = false;
 
@@ -206,6 +221,17 @@ public class InventoryManager : NetworkBehaviour
             }
         }
 
+
+                    for (int i = 0; i < 4; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    SelectedSlotIndex = i;
+                    TriggerQuickHud();
+                }
+            }
+
+
         // Quick-select keys 1-8 (works both when open and during gameplay)
         for (int i = 0; i < SlotCount; i++)
         {
@@ -222,6 +248,41 @@ public class InventoryManager : NetworkBehaviour
                 }
             }
         }
+
+                // Envanter kapalıyken Legacy modda 1-4 veya fare tekerleği ile hızlı geçiş + HUD popup
+        if (!IsOpen && !IsModernMode)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i) && !slots[i].IsEmpty)
+                {
+                    TriggerQuickHud();
+                }
+            }
+
+            float scroll = Input.mouseScrollDelta.y;
+            if (Mathf.Abs(scroll) > 0.01f)
+            {
+                CycleQuickSlot(scroll > 0f ? -1 : 1);
+            }
+        }
+
+        // Quick-Slot HUD fade in / hold / fade out
+        if (IsOpen || IsModernMode)
+        {
+            quickHudAlpha = 0f;
+            quickHudTimer = 0f;
+        }
+        else if (quickHudTimer > 0f)
+        {
+            quickHudTimer -= Time.unscaledDeltaTime;
+            quickHudAlpha = Mathf.MoveTowards(quickHudAlpha, 1f, Time.unscaledDeltaTime * quickHudFadeInSpeed);
+        }
+        else if (quickHudAlpha > 0f)
+        {
+            quickHudAlpha = Mathf.MoveTowards(quickHudAlpha, 0f, Time.unscaledDeltaTime * quickHudFadeOutSpeed);
+        }
+
         if (!IsOpen) return;
 
                 if (IsModernMode && !isPlacingPickup && !isInspecting)
@@ -669,12 +730,27 @@ public class InventoryManager : NetworkBehaviour
 
         void OnGUI()
     {
-        if (!IsOwner || !IsOpen) return;
+                if (!IsOwner) return;
+
+        if (!IsOpen)
+        {
+            if (!IsModernMode && quickHudAlpha > 0.005f)
+            {
+                EnsureResources();
+                DrawQuickHudPopup();
+            }
+            return;
+        }
+
 
         EnsureResources();
 
         // 1. Translucent dark gray overlay across the screen
         DrawRect(new Rect(0, 0, Screen.width, Screen.height), overlayColor);
+                // Sağ tarafta envanterin arkasında yumuşak koyu fade
+                
+
+
                 if (isInspecting && SelectedSlotIndex >= 0 && !slots[SelectedSlotIndex].IsEmpty)
         {
             DrawInspectOverlay(slots[SelectedSlotIndex].item);
@@ -686,10 +762,13 @@ public class InventoryManager : NetworkBehaviour
         float gridWidth = slotSize * 4f + slotSpacing * 3f;
         float gridHeight = slotSize * 2f + slotSpacing;
         float gridStartX = Screen.width - gridWidth - Mathf.Max(60f, Screen.width * 0.14f);
-        float gridStartY = Screen.height * 0.28f;
+        float gridStartY = Screen.height * 0.21f;
 
         float leftCenterX = gridStartX * 0.44f;
         float leftCenterY = gridStartY + gridHeight * 0.5f;
+
+        float fadeStartX = gridStartX - 180f;
+        GUI.DrawTexture(new Rect(fadeStartX, 0, Screen.width - fadeStartX, Screen.height), rightFadeTex);
 
         // 2. If picking up an item, handle the CenterReveal -> SlidingToLeft animation
         if (isPlacingPickup && pendingItem != null)
@@ -823,7 +902,9 @@ public class InventoryManager : NetworkBehaviour
 
 
         // 5. Bottom item info panel (Name, Type, Description)
-        DrawItemInfoPanel(gridStartX, gridStartY + gridHeight + 48f, gridWidth);
+       
+        DrawItemInfoPanel(gridStartX, gridStartY + gridHeight + 360f, gridWidth);
+
 
         // 6. Context Menu (Use / Examine / Drop) to the right of clicked slot
         if (!IsModernMode && contextMenuSlot >= 0 && contextMenuSlot < SlotCount && !slots[contextMenuSlot].IsEmpty && !isInspecting)
@@ -878,19 +959,60 @@ public class InventoryManager : NetworkBehaviour
     }
 
 
-    private void DrawQuickSlotsCross(float centerX, float centerY)
+        private void TriggerQuickHud()
     {
-        float s = quickSlotSize;
-        float gap = quickSlotGap;
+        quickHudTimer = quickHudHoldDuration;
+    }
 
-        // Clean hollow cross with zero overlap:
+        private void CycleQuickSlot(int direction)
+    {
+        int start = (SelectedSlotIndex >= 0 && SelectedSlotIndex < 4) ? SelectedSlotIndex : -1;
+        int next;
+
+        if (start == -1)
+        {
+            next = (direction > 0) ? 0 : 3;
+        }
+        else
+        {
+            next = ((start + direction) % 4 + 4) % 4;
+        }
+
+        SelectedSlotIndex = next;
+        TriggerQuickHud();
+    }
+
+
+        private void DrawQuickHudPopup()
+    {
+        Color prevColor = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, quickHudAlpha);
+
+        float scaledSlot = quickSlotSize * quickHudScale;
+        float scaledGap = quickSlotGap * quickHudScale;
+        float halfSpan = scaledSlot * 1.5f + scaledGap;
+
+        float centerX = quickHudOffsetX + halfSpan;
+        float centerY = Screen.height - quickHudOffsetY - halfSpan;
+
+        DrawQuickSlotsCross(centerX, centerY, quickHudScale, quickHudAlpha);
+
+        GUI.color = prevColor;
+    }
+
+
+    private void DrawQuickSlotsCross(float centerX, float centerY, float scale = 1f, float alpha = 1f)
+    {
+        float s = quickSlotSize * scale;
+        float gap = quickSlotGap * scale;
+
         // Top = 1 (slot 0), Left = 2 (slot 1), Right = 3 (slot 2), Bottom = 4 (slot 3)
         Vector2[] positions = new Vector2[]
         {
-            new Vector2(centerX - s * 0.5f, centerY - s * 1.5f - gap),  // 1 (Top)
-            new Vector2(centerX - s * 1.5f - gap, centerY - s * 0.5f),  // 2 (Left)
-            new Vector2(centerX + s * 0.5f + gap, centerY - s * 0.5f),  // 3 (Right)
-            new Vector2(centerX - s * 0.5f, centerY + s * 0.5f + gap)   // 4 (Bottom)
+            new Vector2(centerX - s * 0.5f, centerY - s * 1.5f - gap),
+            new Vector2(centerX - s * 1.5f - gap, centerY - s * 0.5f),
+            new Vector2(centerX + s * 0.5f + gap, centerY - s * 0.5f),
+            new Vector2(centerX - s * 0.5f, centerY + s * 0.5f + gap)
         };
 
         for (int i = 0; i < 4; i++)
@@ -899,10 +1021,16 @@ public class InventoryManager : NetworkBehaviour
             DrawSlot(r, slots[i], i, SelectedSlotIndex == i, false, false, true);
         }
 
-        // Small center indicator dot
-        Rect dot = new Rect(centerX - 3f, centerY - 3f, 6f, 6f);
-        DrawRect(dot, new Color(0.75f, 0.75f, 0.75f, 0.55f));
+        // Ortadaki nokta yerine fare orta tekerleği simgesi
+        float iconW = 24f * scale;
+        float iconH = 34f * scale;
+        Rect iconRect = new Rect(centerX - iconW * 0.5f, centerY - iconH * 0.5f, iconW, iconH);
+        Color prev = GUI.color;
+        GUI.color = new Color(0.9f, 0.9f, 0.92f, 0.85f * alpha);
+        GUI.DrawTexture(iconRect, mouseWheelIconTex, ScaleMode.ScaleToFit, true);
+        GUI.color = prev;
     }
+
 
         private void DrawModernLeftPanel(float centerX, float centerY)
     {
@@ -1036,7 +1164,11 @@ public class InventoryManager : NetworkBehaviour
     private void DrawSlot(Rect r, InventorySlot slot, int index, bool isSelected, bool isMovingSource, bool isHover, bool isQuickSlot = false)
     {
         // Background
-        DrawRect(r, slotBgColor);
+        Color bg = isQuickSlot
+    ? new Color(slotBgColor.r, slotBgColor.g, slotBgColor.b, slotBgColor.a * 0.52f)
+    : slotBgColor;
+DrawRect(r, bg);
+
 
         // Border
         Color borderCol = isMovingSource
@@ -1219,19 +1351,34 @@ public class InventoryManager : NetworkBehaviour
         }
     }
 
-    private void DrawItemInfoPanel(float x, float y, float width)
+        private void DrawItemInfoPanel(float x, float y, float width)
     {
         if (SelectedSlotIndex < 0 || SelectedSlotIndex >= SlotCount) return;
         InventorySlot slot = slots[SelectedSlotIndex];
         if (slot.IsEmpty) return;
 
-        // Top separator line like RE2
-        DrawRect(new Rect(x, y - 10f, width, 1f), new Color(0.55f, 0.55f, 0.55f, 0.55f));
+        Color lineCol = new Color(0.55f, 0.55f, 0.55f, 0.55f);
 
-        GUI.Label(new Rect(x, y, width, 28f), slot.item.itemName, titleStyle);
-        GUI.Label(new Rect(x, y + 24f, width, 22f), slot.item.itemType.ToString(), typeStyle);
-        GUI.Label(new Rect(x, y + 52f, width, 110f), slot.item.description, descStyle);
+        // 1. Çizgi: Eşya adının üstü
+        DrawRect(new Rect(x, y - 12f, width, 1f), lineCol);
+
+        GUI.Label(new Rect(x, y, width, 26f), slot.item.itemName, titleStyle);
+        GUI.Label(new Rect(x, y + 25f, width, 22f), slot.item.itemType.ToString(), typeStyle);
+
+        // 2. Çizgi: Eşya türünün altı / açıklamanın üstü
+        float midLineY = y + 54f;
+        DrawRect(new Rect(x, midLineY, width, 1f), lineCol);
+
+        // Açıklama (metin yüksekliğini dinamik hesapla ki 3. çizgi üstüne binmesin)
+        float descY = midLineY + 12f;
+        GUIContent descContent = new GUIContent(slot.item.description);
+        float descH = Mathf.Max(46f, descStyle.CalcHeight(descContent, width));
+        GUI.Label(new Rect(x, descY, width, descH), descContent, descStyle);
+
+        // 3. Çizgi: Açıklamanın altı
+        DrawRect(new Rect(x, descY + descH + 10f, width, 1f), lineCol);
     }
+
 
         private void DrawInspectOverlay(ItemData item)
     {
@@ -1357,6 +1504,10 @@ public class InventoryManager : NetworkBehaviour
 
         private void EnsureResources()
     {
+
+                if (mouseWheelIconTex == null)
+            mouseWheelIconTex = CreateMouseWheelTexture(64, 96);
+
         if (softGlowBorderTex == null)
             softGlowBorderTex = CreateSoftGlowBorderTexture(128);
 
@@ -1367,6 +1518,10 @@ public class InventoryManager : NetworkBehaviour
             whiteTex.Apply();
         }
 
+                if (rightFadeTex == null)
+            rightFadeTex = CreateRightFadeTexture(128);
+
+
         if (crossTex == null)
             crossTex = CreateCrossTexture(128);
 
@@ -1375,13 +1530,13 @@ public class InventoryManager : NetworkBehaviour
 
         if (titleStyle == null)
         {
-            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
+            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 21, fontStyle = FontStyle.Bold };
             titleStyle.normal.textColor = Color.white;
 
-            typeStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Italic };
+            typeStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Normal };
             typeStyle.normal.textColor = new Color(0.75f, 0.75f, 0.78f, 1f);
 
-            descStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
+            descStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
             descStyle.normal.textColor = new Color(0.90f, 0.90f, 0.92f, 1f);
 
             slotFallbackTextStyle = new GUIStyle(GUI.skin.label)
@@ -1441,6 +1596,26 @@ public class InventoryManager : NetworkBehaviour
         tex.Apply();
         return tex;
     }
+
+            private Texture2D CreateRightFadeTexture(int width)
+    {
+        Texture2D tex = new Texture2D(width, 1, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+
+        for (int x = 0; x < width; x++)
+        {
+            float t = x / (float)(width - 1);
+            // İlk %30'luk kısımda yumuşakça kararır, kalan %70'te tam koyu kalır
+            float fade = Mathf.Clamp01(t / 0.30f);
+            float alpha = Mathf.SmoothStep(0f, 0.85f, fade);
+            tex.SetPixel(x, 0, new Color(0.01f, 0.01f, 0.02f, alpha));
+        }
+        tex.Apply();
+        return tex;
+    }
+
+
 
     private Texture2D CreateCrossTexture(int res)
     {
@@ -1532,6 +1707,7 @@ public class InventoryManager : NetworkBehaviour
     }
 
 
+
     void OnDestroy()
     {
         CleanupPreview();
@@ -1540,9 +1716,51 @@ public class InventoryManager : NetworkBehaviour
             previewRT.Release();
             Destroy(previewRT);
         }
+
+        if (rightFadeTex != null) Destroy(rightFadeTex);
         if (whiteTex != null) Destroy(whiteTex);
         if (crossTex != null) Destroy(crossTex);
         if (cursorArrowTex != null) Destroy(cursorArrowTex);
         if (softGlowBorderTex != null) Destroy(softGlowBorderTex);
+        if (mouseWheelIconTex != null) Destroy(mouseWheelIconTex);
+
     }
+
+        private Texture2D CreateMouseWheelTexture(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+
+        float cx = w * 0.5f;
+        float cy = h * 0.5f;
+        float rx = w * 0.36f;
+        float ry = h * 0.42f;
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                // Dış fare gövdesi (oval çerçeve)
+                float nx = (x - cx) / rx;
+                float ny = (y - cy) / ry;
+                float dist = Mathf.Sqrt(nx * nx + ny * ny);
+                float outline = (dist >= 0.84f && dist <= 1.0f) ? 1f : 0f;
+
+                // Üst yarıdaki orta çizgi
+                float midLine = (y > cy + h * 0.04f && y < cy + ry * 0.9f && Mathf.Abs(x - cx) <= 1.2f) ? 0.85f : 0f;
+
+                // Orta tekerlek (küçük dikey hap şekli)
+                float wx = Mathf.Abs(x - cx);
+                float wy = Mathf.Abs(y - (cy + h * 0.14f));
+                float wheel = (wx <= w * 0.09f && wy <= h * 0.13f) ? 1f : 0f;
+
+                float a = Mathf.Clamp01(Mathf.Max(outline, Mathf.Max(midLine, wheel)));
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        tex.Apply();
+        return tex;
+    }
+
 }

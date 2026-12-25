@@ -203,11 +203,16 @@ public class PauseMenuUI : MonoBehaviour
 
         GUILayout.Space(10);
 
-        if (GUILayout.Button("Leave Room", buttonStyle, GUILayout.Height(buttonHeight)))
+                if (GUILayout.Button("Leave Room", buttonStyle, GUILayout.Height(buttonHeight)))
         {
-            SetMenuState(false);
-            if (NetworkManager.Singleton != null)
+            isOpen = false;
+            if (RelayManager.Instance != null)
+                RelayManager.Instance.LeaveRoom();
+            else if (NetworkManager.Singleton != null)
                 NetworkManager.Singleton.Shutdown();
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         GUILayout.Space(10);
