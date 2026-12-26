@@ -1,0 +1,1198 @@
+fileFormatVersion: 2
+guid: 3c2d5f74f207d0c41932b746cc254741
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\Blender\Game_area1\Game_area1.bin
+    assetPath: Assets\Blender\Game_area1\Game_area1.bin
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rusty_metal_04_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rusty_metal_04_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rusty_metal_04_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rusty_metal_04_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rusty_metal_04_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\rusty_metal_04_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rust_coarse_01_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rust_coarse_01_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rust_coarse_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rust_coarse_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rust_coarse_01_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\rust_coarse_01_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\beige_wall_001_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\beige_wall_001_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\beige_wall_001_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\beige_wall_001_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\beige_wall_001_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\beige_wall_001_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\weathered_planks_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\weathered_planks_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\weathered_planks_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\weathered_planks_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\weathered_planks_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\weathered_planks_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Blut_Fleck.png
+    assetPath: Assets\Blender\Game_area1\Textures\Blut_Fleck.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_floor_worn_001_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_floor_worn_001_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_floor_worn_001_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_floor_worn_001_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_floor_worn_001_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_floor_worn_001_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dirty_concrete_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dirty_concrete_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dirty_concrete_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dirty_concrete_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dirty_concrete_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\dirty_concrete_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\raw_plank_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\raw_plank_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\raw_plank_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\raw_plank_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\raw_plank_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\raw_plank_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\bark_brown_02_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\bark_brown_02_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\bark_brown_02_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\bark_brown_02_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\bark_brown_02_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\bark_brown_02_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Glut.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Glut.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hessian_230_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hessian_230_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hessian_230_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hessian_230_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hessian_230_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\hessian_230_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\green_metal_rust_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\green_metal_rust_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\green_metal_rust_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\green_metal_rust_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\green_metal_rust_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\green_metal_rust_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\CRT_Flur.png
+    assetPath: Assets\Blender\Game_area1\Textures\CRT_Flur.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\black_painted_planks_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\black_painted_planks_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\black_painted_planks_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\black_painted_planks_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\black_painted_planks_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\black_painted_planks_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\CRT_Rauschen.png
+    assetPath: Assets\Blender\Game_area1\Textures\CRT_Rauschen.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\CRT_Gestalt.png
+    assetPath: Assets\Blender\Game_area1\Textures\CRT_Gestalt.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\old_linoleum_flooring_01_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\old_linoleum_flooring_01_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\old_linoleum_flooring_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\old_linoleum_flooring_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\old_linoleum_flooring_01_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\old_linoleum_flooring_01_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\cotton_jersey_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\cotton_jersey_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\cotton_jersey_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\cotton_jersey_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\cotton_jersey_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\cotton_jersey_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_brick_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_brick_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_brick_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_brick_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_brick_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\dark_brick_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\corrugated_iron_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\corrugated_iron_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\corrugated_iron_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\corrugated_iron_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\corrugated_iron_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\corrugated_iron_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Warnstreifen.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Warnstreifen.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_tiles_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_tiles_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_tiles_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_tiles_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_tiles_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\marble_tiles_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\painted_plaster_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\painted_plaster_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\painted_plaster_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\painted_plaster_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\painted_plaster_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\painted_plaster_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rough_wood_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rough_wood_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rough_wood_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rough_wood_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rough_wood_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\rough_wood_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dirt_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dirt_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dirt_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dirt_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dirt_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\dirt_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\worn_plaster_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\worn_plaster_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\worn_plaster_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\worn_plaster_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\worn_plaster_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\worn_plaster_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\castle_brick_07_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\castle_brick_07_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\castle_brick_07_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\castle_brick_07_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\castle_brick_07_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\castle_brick_07_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_block_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_block_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_block_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_block_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_block_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_block_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\stone_block_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\stone_block_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\stone_block_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\stone_block_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\stone_block_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\stone_block_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\long_white_tiles_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\long_white_tiles_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\long_white_tiles_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\long_white_tiles_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\long_white_tiles_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\long_white_tiles_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_wall_008_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_wall_008_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_wall_008_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_wall_008_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\concrete_wall_008_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\concrete_wall_008_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\castle_brick_broken_06_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\castle_brick_broken_06_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\castle_brick_broken_06_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\castle_brick_broken_06_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\castle_brick_broken_06_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\castle_brick_broken_06_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\leather_red_02_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\leather_red_02_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\leather_red_02_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\leather_red_02_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\leather_red_02_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\leather_red_02_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\monastery_stone_floor_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\monastery_stone_floor_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\monastery_stone_floor_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\monastery_stone_floor_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\monastery_stone_floor_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\monastery_stone_floor_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_flame_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_flame_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_flame_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_flame_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_02_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_02_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_02_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_02_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_candles_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_candles_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_candles_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_candles_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_candles_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_candles_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_03_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_03_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_03_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_03_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_candleholders_03_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_candleholders_03_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_paper_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_paper_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_clearwater_crystals_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_clearwater_crystals_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_clearwater_crystals_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_clearwater_crystals_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_intertwine_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_intertwine_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_intertwine_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_intertwine_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_02_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_02_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_02_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wine_bottles_01_label_ftero_vinea_02_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Spinnweben.png
+    assetPath: Assets\Blender\Game_area1\Textures\Spinnweben.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_01_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_01_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_01_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\marble_01_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_wood_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_wood_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_wood_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_wood_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_wood_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\dark_wood_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\velour_velvet_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\velour_velvet_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\velour_velvet_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\velour_velvet_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\velour_velvet_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\velour_velvet_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Blut_Schleifspur.png
+    assetPath: Assets\Blender\Game_area1\Textures\Blut_Schleifspur.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_wooden_planks_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_wooden_planks_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_wooden_planks_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_wooden_planks_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_wooden_planks_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\dark_wooden_planks_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\antique_ceramic_vase_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\antique_ceramic_vase_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\antique_ceramic_vase_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\antique_ceramic_vase_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\antique_ceramic_vase_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\antique_ceramic_vase_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ClassicConsole_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ClassicConsole_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ClassicConsole_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ClassicConsole_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ClassicConsole_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ClassicConsole_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dining_chair_02_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dining_chair_02_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dining_chair_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dining_chair_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dining_chair_02_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dining_chair_02_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_canvas_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_canvas_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_canvas_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_canvas_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_canvas_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_01_canvas_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_canvas_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_canvas_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_canvas_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_canvas_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_canvas_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fancy_picture_frame_02_canvas_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\gothic_statue_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\gothic_statue_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\gothic_statue_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\gothic_statue_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\gothic_statue_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\gothic_statue_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_alpha_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_alpha_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\lantern_chandelier_01_glass_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_flame_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_flame_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_flame_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_flame_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_glass_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_glass_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_glass_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_glass_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_glass_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_oil_lamp_glass_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\quatrefoil_jacquard_fabric_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\quatrefoil_jacquard_fabric_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\quatrefoil_jacquard_fabric_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\quatrefoil_jacquard_fabric_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\quatrefoil_jacquard_fabric_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\quatrefoil_jacquard_fabric_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_paneled_wood_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_paneled_wood_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_paneled_wood_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dark_paneled_wood_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dark_paneled_wood_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\dark_paneled_wood_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wood_table_worn_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wood_table_worn_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wood_table_worn_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wood_table_worn_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wood_table_worn_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wood_table_worn_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\floor_tiles_06_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\floor_tiles_06_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\floor_tiles_06_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\floor_tiles_06_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\floor_tiles_06_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\floor_tiles_06_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brick_wall_001_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brick_wall_001_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brick_wall_001_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brick_wall_001_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brick_wall_001_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\brick_wall_001_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\decrepit_wallpaper_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\decrepit_wallpaper_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\decrepit_wallpaper_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\decrepit_wallpaper_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\decrepit_wallpaper_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\decrepit_wallpaper_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Chandelier_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Chandelier_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Chandelier_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Chandelier_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Chandelier_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Chandelier_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dining_table_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dining_table_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dining_table_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dining_table_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\dining_table_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\dining_table_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\mantel_clock_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\mantel_clock_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\mantel_clock_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\mantel_clock_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\mantel_clock_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\mantel_clock_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\mantel_clock_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\mantel_clock_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_b_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_b_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_b_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_b_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_b_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_b_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_cabinet_01_a_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_grandfather_clock_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_candlestick_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_candlestick_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_candlestick_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_candlestick_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_candlestick_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_candlestick_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_bust_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_bust_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_bust_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_bust_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\marble_bust_01_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\marble_bust_01_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ornate_mirror_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ornate_mirror_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ornate_mirror_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ornate_mirror_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ornate_mirror_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ornate_mirror_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Rockingchair_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Rockingchair_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Rockingchair_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Rockingchair_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Rockingchair_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Rockingchair_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\side_table_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\side_table_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\side_table_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\side_table_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\side_table_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\side_table_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\sofa_02_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\sofa_02_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\sofa_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\sofa_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\sofa_02_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\sofa_02_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Armchair_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Armchair_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Armchair_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Armchair_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Armchair_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Armchair_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rusty_metal_02_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rusty_metal_02_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rusty_metal_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rusty_metal_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rusty_metal_02_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\rusty_metal_02_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ceramic_vase_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ceramic_vase_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ceramic_vase_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ceramic_vase_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\ceramic_vase_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\ceramic_vase_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_cover_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_cover_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_cover_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_cover_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_cover_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_cover_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_paper_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_paper_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_paper_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_paper_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_paper_roughness_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\book_encyclopedia_set_01_paper_roughness_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brown_leather_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brown_leather_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brown_leather_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brown_leather_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brown_leather_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\brown_leather_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fabric_leather_01_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fabric_leather_01_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fabric_leather_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fabric_leather_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fabric_leather_01_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\fabric_leather_01_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fabric_leather_02_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fabric_leather_02_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fabric_leather_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\fabric_leather_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\fabric_leather_02_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\fabric_leather_02_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_bookshelf_worn_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_bookshelf_worn_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_bookshelf_worn_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_bookshelf_worn_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_bookshelf_worn_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_bookshelf_worn_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_vase_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_vase_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_vase_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_vase_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\brass_vase_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\brass_vase_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\WoodenTable_03_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\WoodenTable_03_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\WoodenTable_03_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\WoodenTable_03_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\WoodenTable_03_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\WoodenTable_03_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\desk_lamp_arm_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\desk_lamp_arm_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\desk_lamp_arm_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\desk_lamp_arm_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\desk_lamp_arm_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\desk_lamp_arm_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_ladder_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_ladder_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_ladder_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_ladder_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wooden_ladder_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wooden_ladder_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_artwork_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_artwork_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_artwork_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_artwork_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_artwork_roughness_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_artwork_roughness_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\WoodenTable_02_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\WoodenTable_02_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\WoodenTable_02_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\WoodenTable_02_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\WoodenTable_02_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\WoodenTable_02_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\herringbone_parquet_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\herringbone_parquet_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\herringbone_parquet_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\herringbone_parquet_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\herringbone_parquet_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\herringbone_parquet_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_board_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_board_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_board_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_board_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_board_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_board_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_pieces_black_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_pieces_black_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_pieces_black_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_pieces_black_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_pieces_black_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_pieces_black_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_pieces_white_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_pieces_white_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_pieces_white_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_pieces_white_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\chess_set_pieces_white_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\chess_set_pieces_white_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\gothic_coffee_table_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\gothic_coffee_table_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\gothic_coffee_table_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\gothic_coffee_table_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\gothic_coffee_table_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\gothic_coffee_table_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\GreenChair_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\GreenChair_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\GreenChair_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\GreenChair_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\GreenChair_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\GreenChair_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_artwork_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_artwork_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_artwork_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_artwork_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_artwork_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_artwork_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\hanging_picture_frame_03_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Sofa_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Sofa_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Sofa_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Sofa_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Sofa_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Sofa_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_diff_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_diff_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_artwork_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_artwork_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_artwork_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_artwork_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_artwork_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_artwork_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\standing_picture_frame_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\throw_pillows_01_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\throw_pillows_01_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\throw_pillows_01_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\throw_pillows_01_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\throw_pillows_01_rough_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\throw_pillows_01_rough_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_day_bed_nor_gl_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_day_bed_nor_gl_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_day_bed_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_day_bed_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\vintage_day_bed_arm_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\vintage_day_bed_arm_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rough_linen_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\rough_linen_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Portraet_2.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Portraet_2.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\rough_linen_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\rough_linen_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\metal_plate_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\metal_plate_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\metal_plate_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\metal_plate_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\metal_plate_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\metal_plate_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\white_rough_plaster_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\white_rough_plaster_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\white_rough_plaster_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\white_rough_plaster_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\white_rough_plaster_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\white_rough_plaster_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\old_wood_floor_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\old_wood_floor_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\old_wood_floor_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\old_wood_floor_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\old_wood_floor_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\old_wood_floor_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Portraet_0.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Portraet_0.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Portraet_1.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Portraet_1.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Portraet_3.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Portraet_3.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Farbklecks_1.png
+    assetPath: Assets\Blender\Game_area1\Textures\Farbklecks_1.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Farbklecks_2.png
+    assetPath: Assets\Blender\Game_area1\Textures\Farbklecks_2.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Farbklecks_0.png
+    assetPath: Assets\Blender\Game_area1\Textures\Farbklecks_0.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\damaged_plaster_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\damaged_plaster_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\damaged_plaster_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\damaged_plaster_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\damaged_plaster_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\damaged_plaster_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Spiegel_gesprungen.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Spiegel_gesprungen.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\medieval_blocks_03_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\medieval_blocks_03_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\medieval_blocks_03_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\medieval_blocks_03_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\medieval_blocks_03_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\medieval_blocks_03_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Ritualkreis.png
+    assetPath: Assets\Blender\Game_area1\Textures\Ritualkreis.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Buntglas_0.png
+    assetPath: Assets\Blender\Game_area1\Textures\Buntglas_0.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Buntglas_1.png
+    assetPath: Assets\Blender\Game_area1\Textures\Buntglas_1.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wool_boucle_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wool_boucle_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wool_boucle_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wool_boucle_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wool_boucle_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wool_boucle_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\denim_fabric_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\denim_fabric_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\denim_fabric_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\denim_fabric_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\denim_fabric_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\denim_fabric_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wood_cabinet_worn_long_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wood_cabinet_worn_long_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wood_cabinet_worn_long_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\wood_cabinet_worn_long_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\wood_cabinet_worn_long_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\wood_cabinet_worn_long_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\distressed_painted_planks_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\distressed_painted_planks_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\distressed_painted_planks_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\distressed_painted_planks_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\distressed_painted_planks_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\distressed_painted_planks_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Kratzer.png
+    assetPath: Assets\Blender\Game_area1\Textures\Kratzer.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Strichliste.png
+    assetPath: Assets\Blender\Game_area1\Textures\Strichliste.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\peeling_painted_wall_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\peeling_painted_wall_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\peeling_painted_wall_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\peeling_painted_wall_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\peeling_painted_wall_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\peeling_painted_wall_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Sternenhimmel.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Sternenhimmel.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Kinderzeichnungen.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Kinderzeichnungen.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\curly_teddy_natural_nor_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\curly_teddy_natural_nor_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\curly_teddy_natural_diff_1k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\curly_teddy_natural_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\curly_teddy_natural_rough_1k.png
+    assetPath: Assets\Blender\Game_area1\Textures\curly_teddy_natural_rough_1k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Bildschirm_1.png
+    assetPath: Assets\Blender\Game_area1\Textures\Bildschirm_1.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Bildschirm_0.png
+    assetPath: Assets\Blender\Game_area1\Textures\Bildschirm_0.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Bildschirm_2.png
+    assetPath: Assets\Blender\Game_area1\Textures\Bildschirm_2.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\Streifentapete.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\Streifentapete.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\blue_plaster_weathered_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\blue_plaster_weathered_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\blue_plaster_weathered_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\blue_plaster_weathered_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\blue_plaster_weathered_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\blue_plaster_weathered_rough_2k.png
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\red_plaster_weathered_nor_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\red_plaster_weathered_nor_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\red_plaster_weathered_diff_2k.jpg
+    assetPath: Assets\Blender\Game_area1\Textures\red_plaster_weathered_diff_2k.jpg
+  - type: 1
+    originalUri: Assets\Blender\Game_area1\Textures\red_plaster_weathered_rough_2k.png
+    assetPath: Assets\Blender\Game_area1\Textures\red_plaster_weathered_rough_2k.png
+  reportItems:
+  - type: 2
+    code: 20
+    messages:
+    - KHR_materials_emissive_strength
+  - type: 2
+    code: 20
+    messages:
+    - KHR_materials_specular
+  - type: 2
+    code: 20
+    messages:
+    - KHR_materials_ior
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []
+  - type: 2
+    code: 30
+    messages: []

@@ -135,6 +135,14 @@ public class MatchManager : NetworkBehaviour
 
         response.Approved = true;
         response.CreatePlayerObject = true;
+
+        // Spawn directly at the meeting point (basement hall) instead of the prefab position
+        if (lobbySpawnPoints != null && lobbySpawnPoints.Length > 0)
+        {
+            Transform spawn = lobbySpawnPoints[lobbySpawnIndex % lobbySpawnPoints.Length];
+            response.Position = spawn.position;
+            response.Rotation = spawn.rotation;
+        }
     }
 
     private IEnumerator DelayedLobbyTeleport(ulong clientId)

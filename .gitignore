@@ -61,3 +61,5 @@ sysinfo.txt
 # Crashlytics generated file
 crashlytics-build.properties
 
+# Vorschaubilder aus dem Claude-Chat
+/Claude outputs/
