@@ -8,7 +8,8 @@ public enum ItemType
     EnergyDrink,
     Flashlight,
     Tool,
-    Other
+    Other,
+    Snack
 }
 
 [CreateAssetMenu(fileName = "NewItemData", menuName = "Game/Inventory/Item Data")]

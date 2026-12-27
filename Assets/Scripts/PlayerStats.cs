@@ -14,6 +14,12 @@ public class PlayerStats : NetworkBehaviour
     [SerializeField] private float maxStamina = 100f;
     [SerializeField] private float staminaRegenRate = 14f;
 
+    [Header("Consumables")]
+    [SerializeField] private float bandageHealAmount = 25f;
+    [SerializeField] private float snackHealAmount = 15f;
+    [SerializeField] private float energySpeedMultiplier = 1.3f;
+    [SerializeField] private float energyDuration = 15f;
+
     [Header("Blood Vignette (OnGUI)")]
     [SerializeField] private Color bloodColor = new Color(0.55f, 0.02f, 0.02f, 1f);
     [SerializeField] private float maxVignetteAlpha = 0.72f;
@@ -29,6 +35,10 @@ public class PlayerStats : NetworkBehaviour
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server
     );
+
+    /// <summary>Movement bonus while an energy drink is active, otherwise 1.</summary>
+    public float SpeedMultiplier => Time.time < energyUntil ? energySpeedMultiplier : 1f;
+    private float energyUntil = -1f;
 
     private Texture2D dangerTintTex;
     public float CurrentStamina { get; private set; }
@@ -130,8 +140,19 @@ public class PlayerStats : NetworkBehaviour
         ItemData item = slot.item;
         string lowerName = item.itemName != null ? item.itemName.ToLowerInvariant() : "";
 
+        // Energy drink: full stamina and faster movement for a short time
+        if (item.itemType == ItemType.EnergyDrink)
+        {
+            CurrentStamina = maxStamina;
+            energyUntil = Time.time + energyDuration;
+            inventory.ConsumeItemAt(slotIndex, 1);
+            Debug.Log($"[PlayerStats] Used {item.itemName} (faster for {energyDuration}s).");
+            return;
+        }
+
         // Treat any item whose type is Healing/Consumable or name contains aid/med/heal/spray as healing
         bool isHealingItem =
+            item.itemType == ItemType.Snack ||
             item.itemType.ToString().ToLowerInvariant().Contains("heal") ||
             lowerName.Contains("aid") ||
             lowerName.Contains("spray") ||
@@ -144,6 +165,8 @@ public class PlayerStats : NetworkBehaviour
         float healAmount = defaultHealAmount;
         if (lowerName.Contains("kit")) healAmount = 75f;
         else if (lowerName.Contains("spray")) healAmount = 50f;
+        else if (lowerName.Contains("bandage")) healAmount = bandageHealAmount;
+        else if (item.itemType == ItemType.Snack) healAmount = snackHealAmount;
 
         Heal(healAmount);
         inventory.ConsumeItemAt(slotIndex, 1);

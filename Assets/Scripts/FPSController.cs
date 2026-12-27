@@ -214,6 +214,7 @@ public class FPSController : NetworkBehaviour
 
         float baseSpeed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
         float currentSpeed = inDanger ? baseSpeed * dangerSpeedMultiplier : baseSpeed;
+        if (PlayerStats.LocalInstance != null) currentSpeed *= PlayerStats.LocalInstance.SpeedMultiplier;
 
         Vector3 moveDir = (transform.right * inputX + transform.forward * inputZ).normalized;
         controller.Move(moveDir * currentSpeed * Time.deltaTime);

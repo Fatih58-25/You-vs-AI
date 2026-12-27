@@ -233,6 +233,10 @@ public class MatchManager : NetworkBehaviour
             SendTeleportToClient(clientIds[i], targetSpawn.position, targetSpawn.rotation);
         }
 
+        // Fresh match: all doors closed, items spread randomly through the house
+        if (DoorManager.Instance != null) DoorManager.Instance.CloseAll();
+        if (ItemSpawner.Instance != null) ItemSpawner.Instance.SpawnForMatch(clientIds.Count);
+
         // Hook for future mechanics: pick the AI-controlled player & distribute tasks here.
 
         // 3. Hold black screen briefly so teleportation is completely hidden
@@ -255,6 +259,9 @@ public class MatchManager : NetworkBehaviour
             Transform targetSpawn = lobbySpawnPoints[i % lobbySpawnPoints.Length];
             SendTeleportToClient(clientIds[i], targetSpawn.position, targetSpawn.rotation);
         }
+
+        if (DoorManager.Instance != null) DoorManager.Instance.CloseAll();
+        if (ItemSpawner.Instance != null) ItemSpawner.Instance.ClearAll();
 
         currentState.Value = MatchState.Lobby;
         yield return new WaitForSeconds(settings.blackHoldDuration);
