@@ -27,8 +27,6 @@ public class InventoryManager : NetworkBehaviour
     public const int SlotCount = 8;
 
     [Header("Controls")]
-    [SerializeField] private KeyCode toggleKey = KeyCode.Tab;
-    [SerializeField] private KeyCode moveKey = KeyCode.M;
 
     [Header("Slot Layout (RE2 Style)")]
     [SerializeField] private float slotSize = 84f;
@@ -191,7 +189,7 @@ public class InventoryManager : NetworkBehaviour
             {
                 revealProgress = Mathf.MoveTowards(revealProgress, 1f, Time.unscaledDeltaTime * slideAnimSpeed * 0.7f);
 
-                if (revealProgress >= 0.9f && (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0)))
+                if (revealProgress >= 0.9f && (Keys.Down(GameKey.Interact) || Input.GetMouseButtonDown(0)))
                 {
                     pickupStage = PickupAnimStage.SlidingToLeft;
                 }
@@ -203,8 +201,11 @@ public class InventoryManager : NetworkBehaviour
         }
 
 
+        // Menu, lobby or loading screen: ignore the inventory keys
+        if (GameFlow.InputBlocked) return;
+
         // Toggle inventory with Tab
-        if (Input.GetKeyDown(toggleKey))
+        if (Keys.Down(GameKey.Bag))
         {
             if (isInspecting)
             {
@@ -334,7 +335,7 @@ public class InventoryManager : NetworkBehaviour
 
 
         // Enter move mode with M on the currently selected slot
-        if (Input.GetKeyDown(moveKey) && !isPlacingPickup && !isInspecting)
+        if (Keys.Down(GameKey.MoveItem) && !isPlacingPickup && !isInspecting)
         {
             if (SelectedSlotIndex >= 0 && !slots[SelectedSlotIndex].IsEmpty)
             {
@@ -343,6 +344,8 @@ public class InventoryManager : NetworkBehaviour
             }
         }
     }
+
+    private static string Name(GameKey key) => Keys.Label(key).ToUpperInvariant();
 
     public void SetInventoryOpen(bool open)
     {
@@ -728,9 +731,17 @@ public class InventoryManager : NetworkBehaviour
 
 
 
-        void OnGUI()
+    // The bag is laid out for this height and then scaled, like the canvases of the other menus.
+    // That way it takes up the same part of the picture at every resolution.
+    private const float ViewHeight = 1024f;
+    private static float ViewWidth => ViewHeight * Screen.width / Screen.height;
+
+    void OnGUI()
     {
-                if (!IsOwner) return;
+        if (!IsOwner) return;
+
+        float scale = Screen.height / ViewHeight;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
 
         if (!IsOpen)
         {
@@ -746,7 +757,7 @@ public class InventoryManager : NetworkBehaviour
         EnsureResources();
 
         // 1. Translucent dark gray overlay across the screen
-        DrawRect(new Rect(0, 0, Screen.width, Screen.height), overlayColor);
+        DrawRect(new Rect(0, 0, ViewWidth, ViewHeight), overlayColor);
                 // Sağ tarafta envanterin arkasında yumuşak koyu fade
                 
 
@@ -761,14 +772,14 @@ public class InventoryManager : NetworkBehaviour
         // Calculate right-side 4x2 grid position
         float gridWidth = slotSize * 4f + slotSpacing * 3f;
         float gridHeight = slotSize * 2f + slotSpacing;
-        float gridStartX = Screen.width - gridWidth - Mathf.Max(60f, Screen.width * 0.14f);
-        float gridStartY = Screen.height * 0.21f;
+        float gridStartX = ViewWidth - gridWidth - Mathf.Max(60f, ViewWidth * 0.14f);
+        float gridStartY = ViewHeight * 0.21f;
 
         float leftCenterX = gridStartX * 0.44f;
         float leftCenterY = gridStartY + gridHeight * 0.5f;
 
         float fadeStartX = gridStartX - 80f;
-        GUI.DrawTexture(new Rect(fadeStartX, 0, Screen.width - fadeStartX, Screen.height), rightFadeTex);
+        GUI.DrawTexture(new Rect(fadeStartX, 0, ViewWidth - fadeStartX, ViewHeight), rightFadeTex);
 
         // 2. If picking up an item, handle the CenterReveal -> SlidingToLeft animation
         if (isPlacingPickup && pendingItem != null)
@@ -777,22 +788,22 @@ public class InventoryManager : NetworkBehaviour
             {
                 // Smoothly rise from bottom-center to screen center
                 float eased = 1f - Mathf.Pow(1f - revealProgress, 3f);
-                float startY = Screen.height * 0.85f;
-                float targetY = Screen.height * 0.48f;
+                float startY = ViewHeight * 0.85f;
+                float targetY = ViewHeight * 0.48f;
                 float currentY = Mathf.Lerp(startY, targetY, eased);
 
-                DrawPickupPreviewPanel(Screen.width * 0.5f, currentY, pendingItem, centerRevealSize);
+                DrawPickupPreviewPanel(ViewWidth * 0.5f, currentY, pendingItem, centerRevealSize);
 
-                Rect nextHintRect = new Rect(Screen.width - 300f, Screen.height - 44f, 260f, 28f);
-                GUI.Label(nextHintRect, "[E / LMB] Next    [Tab / Esc] Cancel", hintStyle);
+                Rect nextHintRect = new Rect(ViewWidth - 300f, ViewHeight - 44f, 260f, 28f);
+                GUI.Label(nextHintRect, $"[{Name(GameKey.Interact)} / LMB] Next    [{Name(GameKey.Bag)} / Esc] Cancel", hintStyle);
                 return;
             }
             else
             {
                 // Smoothly slide from screen center to left side while shrinking to pickupPreviewSize
                 float eased = 1f - Mathf.Pow(1f - slideProgress, 3f);
-                float currentX = Mathf.Lerp(Screen.width * 0.5f, leftCenterX, eased);
-                float currentY = Mathf.Lerp(Screen.height * 0.48f, leftCenterY, eased);
+                float currentX = Mathf.Lerp(ViewWidth * 0.5f, leftCenterX, eased);
+                float currentY = Mathf.Lerp(ViewHeight * 0.48f, leftCenterY, eased);
                 float currentSize = Mathf.Lerp(centerRevealSize, pickupPreviewSize, eased);
 
                 DrawPickupPreviewPanel(currentX, currentY, pendingItem, currentSize);
@@ -916,26 +927,26 @@ public class InventoryManager : NetworkBehaviour
 
         // 8. Bottom-right PC control hints
                 string hints = isPlacingPickup
-            ? "[LMB] Place    [Tab / Esc] Cancel"
+            ? $"[LMB] Place    [{Name(GameKey.Bag)} / Esc] Cancel"
             : movingFromSlot != -1
                 ? "[LMB] Swap Slot    [Esc] Cancel Move"
                 : IsModernMode
-                    ? "[LMB Drag] Rotate    [Scroll] Zoom    [RMB / M] Move    [Tab] Close"
-                    : "[RMB / M] Move    [LMB] Confirm    [Tab] Close";
+                    ? $"[LMB Drag] Rotate    [Scroll] Zoom    [RMB / {Name(GameKey.MoveItem)}] Move    [{Name(GameKey.Bag)}] Close"
+                    : $"[RMB / {Name(GameKey.MoveItem)}] Move    [LMB] Confirm    [{Name(GameKey.Bag)}] Close";
 
                 if (PlayerStats.LocalInstance != null && !isPlacingPickup)
         {
             GUIStyle statusStyle = new GUIStyle(titleStyle) { fontSize = 18, fontStyle = FontStyle.Bold };
             statusStyle.normal.textColor = PlayerStats.LocalInstance.GetHealthStatusColor();
-            GUI.Label(new Rect(42f, Screen.height - 52f, 220f, 32f), PlayerStats.LocalInstance.GetHealthStatusText(), statusStyle);
+            GUI.Label(new Rect(42f, ViewHeight - 52f, 220f, 32f), PlayerStats.LocalInstance.GetHealthStatusText(), statusStyle);
         }
                 if (FlashlightController.LocalInstance != null && HasFlashlight() && !isPlacingPickup)
         {
-            DrawBatteryIcon(new Rect(150f, Screen.height - 46f, 44f, 18f), FlashlightController.LocalInstance.BatteryPercent);
+            DrawBatteryIcon(new Rect(150f, ViewHeight - 46f, 44f, 18f), FlashlightController.LocalInstance.BatteryPercent);
         }
 
 
-        Rect hintRect = new Rect(Screen.width - 480f, Screen.height - 44f, 440f, 28f);
+        Rect hintRect = new Rect(ViewWidth - 480f, ViewHeight - 44f, 440f, 28f);
         GUI.Label(hintRect, hints, hintStyle);
     }
 
@@ -993,7 +1004,7 @@ public class InventoryManager : NetworkBehaviour
         float halfSpan = scaledSlot * 1.5f + scaledGap;
 
         float centerX = quickHudOffsetX + halfSpan;
-        float centerY = Screen.height - quickHudOffsetY - halfSpan;
+        float centerY = ViewHeight - quickHudOffsetY - halfSpan;
 
         DrawQuickSlotsCross(centerX, centerY, quickHudScale, quickHudAlpha);
 
@@ -1038,7 +1049,7 @@ public class InventoryManager : NetworkBehaviour
             return;
 
         ItemData item = slots[SelectedSlotIndex].item;
-        float viewSize = Mathf.Min(Screen.width * 0.34f, Screen.height * 0.50f);
+        float viewSize = Mathf.Min(ViewWidth * 0.34f, ViewHeight * 0.50f);
         Rect viewRect = new Rect(
             centerX - viewSize * 0.5f,
             centerY - viewSize * 0.58f,
@@ -1261,7 +1272,7 @@ DrawRect(r, bg);
         float menuH = itemH * 3f + 8f;
 
         float menuX = slotRect.xMax + 8f;
-        if (menuX + menuW > Screen.width - 12f)
+        if (menuX + menuW > ViewWidth - 12f)
             menuX = slotRect.x - menuW - 8f;
 
         Rect menuRect = new Rect(menuX, slotRect.y, menuW, menuH);
@@ -1362,8 +1373,8 @@ DrawRect(r, bg);
         // 1. Çizgi: Eşya adının üstü
         DrawRect(new Rect(x, y - 12f, width, 1f), lineCol);
 
-        GUI.Label(new Rect(x, y, width, 26f), slot.item.itemName, titleStyle);
-        GUI.Label(new Rect(x, y + 25f, width, 22f), slot.item.itemType.ToString(), typeStyle);
+        GUI.Label(new Rect(x, y, width, 34f), slot.item.itemName, titleStyle);
+        GUI.Label(new Rect(x, y + 25f, width, 30f), slot.item.itemType.ToString(), typeStyle);
 
         // 2. Çizgi: Eşya türünün altı / açıklamanın üstü
         float midLineY = y + 54f;
@@ -1383,7 +1394,7 @@ DrawRect(r, bg);
         private void DrawInspectOverlay(ItemData item)
     {
         // Slightly darker backdrop for clean contrast
-        DrawRect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.03f, 0.03f, 0.04f, 0.82f));
+        DrawRect(new Rect(0, 0, ViewWidth, ViewHeight), new Color(0.03f, 0.03f, 0.04f, 0.82f));
 
         Event e = Event.current;
 
@@ -1425,15 +1436,15 @@ DrawRect(r, bg);
         }
 
         // Draw large centered 3D render (no frame/box)
-        float viewSize = Mathf.Min(Screen.width, Screen.height) * 0.72f;
+        float viewSize = Mathf.Min(ViewWidth, ViewHeight) * 0.72f;
                 // Smooth ease-out rise from bottom to center
         float eased = 1f - Mathf.Pow(1f - inspectRevealProgress, 3f);
-        float targetY = (Screen.height - viewSize) * 0.5f - 28f;
-        float startY = Screen.height * 0.88f;
+        float targetY = (ViewHeight - viewSize) * 0.5f - 28f;
+        float startY = ViewHeight * 0.88f;
         float currentY = Mathf.Lerp(startY, targetY, eased);
 
         Rect viewRect = new Rect(
-            (Screen.width - viewSize) * 0.5f,
+            (ViewWidth - viewSize) * 0.5f,
             currentY,
             viewSize,
             viewSize
@@ -1451,15 +1462,15 @@ DrawRect(r, bg);
 
         // Clean borderless item info at bottom-left
         float infoX = 60f;
-        float infoY = Screen.height - 150f;
-        float infoW = Mathf.Min(560f, Screen.width * 0.5f);
+        float infoY = ViewHeight - 150f;
+        float infoW = Mathf.Min(560f, ViewWidth * 0.5f);
 
-        GUI.Label(new Rect(infoX, infoY, infoW, 30f), item.itemName, titleStyle);
-        GUI.Label(new Rect(infoX, infoY + 26f, infoW, 22f), item.itemType.ToString(), typeStyle);
+        GUI.Label(new Rect(infoX, infoY, infoW, 34f), item.itemName, titleStyle);
+        GUI.Label(new Rect(infoX, infoY + 26f, infoW, 30f), item.itemType.ToString(), typeStyle);
         GUI.Label(new Rect(infoX, infoY + 54f, infoW, 76f), item.description, descStyle);
 
         // Control hints at bottom-right
-        Rect hintRect = new Rect(Screen.width - 540f, Screen.height - 44f, 500f, 28f);
+        Rect hintRect = new Rect(ViewWidth - 540f, ViewHeight - 44f, 500f, 28f);
         GUI.Label(hintRect, "[LMB Drag] Rotate    [Scroll] Zoom    [R] Reset    [Esc] Close", hintStyle);
     }
 

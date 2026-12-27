@@ -68,33 +68,56 @@ public class RelayManager : MonoBehaviour
     {
         if (NetworkManager.Singleton == null) return;
 
-        // Sadece yerel oyuncunun kendisi koptuğunda UI'ı ve fareyi sıfırla
+        // Sadece yerel oyuncunun kendisi koptuğunda ana menüye dön
         if (clientId == NetworkManager.Singleton.LocalClientId || !NetworkManager.Singleton.IsClient)
         {
             string reason = NetworkManager.Singleton.DisconnectReason;
-            StatusMessage = string.IsNullOrEmpty(reason) ? "Disconnected from room." : reason;
-            CurrentJoinCode = string.Empty;
-            IsBusy = false;
-
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            StatusMessage = string.IsNullOrEmpty(reason) ? "The room was closed." : reason;
+            if (GameFlow.Instance != null) GameFlow.Instance.LeaveToMenu(StatusMessage);
         }
     }
 
-    public void LeaveRoom()
+    /// <summary>Called before the NetworkManager is shut down, so the next room starts clean.</summary>
+    public void Forget()
     {
+        if (disconnectHooked && NetworkManager.Singleton != null)
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
+        disconnectHooked = false;
         CurrentJoinCode = string.Empty;
-        StatusMessage = "Left the room.";
         IsBusy = false;
+    }
 
-        if (NetworkManager.Singleton != null &&
-            (NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer))
+    /// <summary>Signs in to the online service. False if there is no connection.</summary>
+    public async Task<bool> PrepareAsync()
+    {
+        try
         {
-            NetworkManager.Singleton.Shutdown();
+            await EnsureServicesInitializedAsync();
+            return true;
         }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[RelayManager] Sign in error: {ex.Message}");
+            StatusMessage = "No connection to the online service.";
+            return false;
+        }
+    }
 
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+    /// <summary>Is there a room with this code? Checked before the level is loaded.</summary>
+    public async Task<bool> CheckCodeAsync(string joinCode)
+    {
+        if (!await PrepareAsync()) return false;
+        try
+        {
+            await RelayService.Instance.JoinAllocationAsync(joinCode.Trim().ToUpperInvariant());
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[RelayManager] Code check: {ex.Message}");
+            StatusMessage = "No room with this code.";
+            return false;
+        }
     }
 
     void OnDestroy()
@@ -128,7 +151,8 @@ public class RelayManager : MonoBehaviour
             await EnsureServicesInitializedAsync();
 
             StatusMessage = "Creating Relay room...";
-            Allocation allocation = await RelayService.Instance.CreateAllocationAsync(maxConnections);
+            // Twice the seats: checking a code already uses one. The player limit is in LobbyManager.
+            Allocation allocation = await RelayService.Instance.CreateAllocationAsync(maxConnections * 2);
             string joinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
 
             UnityTransport transport = GetTransport();

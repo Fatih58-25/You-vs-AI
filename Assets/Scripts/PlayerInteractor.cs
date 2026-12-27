@@ -11,7 +11,6 @@ public class PlayerInteractor : NetworkBehaviour
     [SerializeField] private float interactRange = 2.0f;
 
     [SerializeField] private LayerMask interactableMask = ~0;
-    [SerializeField] private KeyCode interactKey = KeyCode.E;
 
     [Header("Indicator Sizes")]
     [SerializeField] private float hintCircleSize = 52f;
@@ -60,7 +59,7 @@ public class PlayerInteractor : NetworkBehaviour
 
         if (closestInteractable != null && closestDistance <= interactRange)
         {
-            if (Input.GetKeyDown(interactKey))
+            if (Keys.Down(GameKey.Interact) && !GameFlow.InputBlocked)
             {
                 closestInteractable.Interact(gameObject);
             }
@@ -119,7 +118,10 @@ public class PlayerInteractor : NetworkBehaviour
                 keySquareSize
             );
             DrawBorderedSquare(squareRect, 2f);
-            GUI.Label(squareRect, "E", keyStyle);
+            string key = Keys.Label(GameKey.Interact).ToUpperInvariant();
+            // Long names like SHIFT have to fit into the square too
+            keyStyle.fontSize = key.Length == 1 ? keyFontSize : Mathf.Max(11, keyFontSize * 2 / (key.Length + 2));
+            GUI.Label(squareRect, key, keyStyle);
 
             // Smaller circled chevron directly below the E square
             Rect smallCircleRect = new Rect(

@@ -21,7 +21,6 @@ public class FPSController : NetworkBehaviour
 
     [Header("Crouch Settings")]
     [SerializeField] private bool enableCrouch = true;
-    [SerializeField] private KeyCode crouchKey = KeyCode.C;
     [SerializeField] private float standingHeight = 2.0f;
     [SerializeField] private float crouchingHeight = 1.15f;
     [SerializeField] private float crouchTransitionSpeed = 8.0f;
@@ -160,7 +159,7 @@ public class FPSController : NetworkBehaviour
     {
         if (!enableCrouch) return;
 
-        if (!isMenuOpen && (Input.GetKeyDown(crouchKey) || Input.GetKeyDown(KeyCode.LeftControl)))
+        if (!isMenuOpen && (Keys.Down(GameKey.Crouch) || (Input.GetKeyDown(KeyCode.LeftControl) && !Keys.IsUsed(KeyCode.LeftControl))))
         {
             isCrouching = !isCrouching;
             if (isCrouching) isSprinting = false;
@@ -189,8 +188,8 @@ public class FPSController : NetworkBehaviour
         if (controller.isGrounded && velocity.y < 0f)
             velocity.y = -2f;
 
-        float inputX = Input.GetAxisRaw("Horizontal");
-        float inputZ = Input.GetAxisRaw("Vertical");
+        float inputX = Keys.Axis(GameKey.Left, GameKey.Right);
+        float inputZ = Keys.Axis(GameKey.Back, GameKey.Forward);
         bool isMoving = inputX != 0f || inputZ != 0f;
 
         bool inDanger = PlayerStats.LocalInstance != null && PlayerStats.LocalInstance.IsInDanger;
@@ -202,11 +201,11 @@ public class FPSController : NetworkBehaviour
         }
         else if (sprintMode == SprintMode.Hold)
         {
-            isSprinting = Input.GetKey(KeyCode.LeftShift) && isMoving && !isCrouching;
+            isSprinting = Keys.Held(GameKey.Sprint) && isMoving && !isCrouching;
         }
         else
         {
-            if (Input.GetKeyDown(KeyCode.LeftShift) && !isCrouching)
+            if (Keys.Down(GameKey.Sprint) && !isCrouching)
                 isSprinting = !isSprinting;
             if (!isMoving)
                 isSprinting = false;
@@ -227,8 +226,8 @@ public class FPSController : NetworkBehaviour
     {
         if (playerCamera == null) return;
 
-        float inputX = Input.GetAxis("Horizontal");
-        float inputZ = Input.GetAxis("Vertical");
+        float inputX = Keys.Axis(GameKey.Left, GameKey.Right);
+        float inputZ = Keys.Axis(GameKey.Back, GameKey.Forward);
         bool isMoving = controller.isGrounded && (Mathf.Abs(inputX) > 0.1f || Mathf.Abs(inputZ) > 0.1f);
         bool inDanger = PlayerStats.LocalInstance != null && PlayerStats.LocalInstance.IsInDanger;
 

@@ -99,7 +99,7 @@ public class PlayerStats : NetworkBehaviour
         }
 
         // Quick test key to hurt yourself and see the blood effect (turn off later)
-        if (enableDebugDamageKey && Input.GetKeyDown(debugDamageKey))
+        if (enableDebugDamageKey && Input.GetKeyDown(debugDamageKey) && !GameFlow.InputBlocked)
         {
             TakeDamage(debugDamageAmount);
         }

@@ -62,6 +62,8 @@ public class DisplaySettings : MonoBehaviour
 
     void Awake()
     {
+        // Coming back to the main menu: the settings from the start stay in charge
+        if (Instance != null && Instance != this) return;
         Instance = this;
         inventoryStyle = (InventoryStyle)PlayerPrefs.GetInt("InventoryStyle", (int)inventoryStyle);
 

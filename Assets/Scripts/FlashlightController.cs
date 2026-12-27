@@ -10,8 +10,6 @@ public class FlashlightController : NetworkBehaviour
     [SerializeField] private GameObject flashlightModel;
 
     [Header("Controls")]
-    [SerializeField] private KeyCode toggleKey = KeyCode.F;
-    [SerializeField] private KeyCode reloadKey = KeyCode.R;
 
     [Header("Battery Settings")]
     [SerializeField] private float maxBattery = 100f;
@@ -147,9 +145,9 @@ public class FlashlightController : NetworkBehaviour
         }
 
         // Envanter açıkken F / R kısayollarını engelle
-        if (!inventory.IsOpen)
+        if (!inventory.IsOpen && !GameFlow.InputBlocked)
         {
-            if (Input.GetKeyDown(toggleKey))
+            if (Keys.Down(GameKey.Flashlight))
             {
                 if (IsOnNetwork.Value)
                 {
@@ -165,7 +163,7 @@ public class FlashlightController : NetworkBehaviour
                 }
             }
 
-            if (Input.GetKeyDown(reloadKey))
+            if (Keys.Down(GameKey.Reload))
             {
                 TryReloadWithKey();
             }
@@ -291,7 +289,7 @@ public class FlashlightController : NetworkBehaviour
             }
 
             Rect r = new Rect(Screen.width * 0.5f - 140f, Screen.height - 62f, 280f, 28f);
-            GUI.Label(r, "[R] Reload Battery", promptStyle);
+            GUI.Label(r, $"[{Keys.Label(GameKey.Reload).ToUpperInvariant()}] Reload Battery", promptStyle);
         }
     }
 }

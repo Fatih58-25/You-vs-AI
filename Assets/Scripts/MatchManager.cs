@@ -41,10 +41,6 @@ public class MatchManager : NetworkBehaviour
     [Tooltip("Place one empty GameObject inside each room of the mansion.")]
     [SerializeField] private Transform[] mansionSpawnPoints;
 
-    [Header("GUI Styling")]
-    [SerializeField] private int buttonWidth = 180;
-    [SerializeField] private int buttonHeight = 40;
-
     private readonly NetworkVariable<MatchState> currentState = new NetworkVariable<MatchState>(
         MatchState.Lobby,
         NetworkVariableReadPermission.Everyone,
@@ -63,7 +59,6 @@ public class MatchManager : NetworkBehaviour
 
     private float fadeAlpha = 0f;
     private Texture2D blackTexture;
-    private GUIStyle countdownStyle;
     private int lobbySpawnIndex = 0;
 
     void Awake()
@@ -130,6 +125,14 @@ public class MatchManager : NetworkBehaviour
             response.Approved = false;
             response.CreatePlayerObject = false;
             response.Reason = "Game already started!";
+            return;
+        }
+
+        if (LobbyManager.Instance != null && NetworkManager.Singleton.ConnectedClientsIds.Count >= LobbyManager.Instance.maxPlayers)
+        {
+            response.Approved = false;
+            response.CreatePlayerObject = false;
+            response.Reason = "Room is full!";
             return;
         }
 
@@ -263,6 +266,7 @@ public class MatchManager : NetworkBehaviour
         if (DoorManager.Instance != null) DoorManager.Instance.CloseAll();
         if (ItemSpawner.Instance != null) ItemSpawner.Instance.ClearAll();
 
+        if (LobbyManager.Instance != null) LobbyManager.Instance.ClearReady();
         currentState.Value = MatchState.Lobby;
         yield return new WaitForSeconds(settings.blackHoldDuration);
 
@@ -322,7 +326,7 @@ public class MatchManager : NetworkBehaviour
         }
     }
 
-    // --- Temporary In-Game UI (Host Buttons, Countdown, Fade Overlay) ---
+    // --- Fade Overlay (buttons and countdown are in LobbyUI and PauseMenuUI) ---
 
     void OnGUI()
     {
@@ -330,49 +334,7 @@ public class MatchManager : NetworkBehaviour
     return;
 
 
-        // 1. Host Controls (Bottom-Center)
-        if (IsHost)
-        {
-            float areaY = Screen.height - buttonHeight - 24;
-            Rect areaRect = new Rect((Screen.width - buttonWidth) * 0.5f, areaY, buttonWidth, buttonHeight);
-
-            if (currentState.Value == MatchState.Lobby)
-            {
-                if (GUI.Button(areaRect, "Start Game"))
-                    StartMatchCountdown();
-            }
-            else if (currentState.Value == MatchState.Countdown)
-            {
-                if (GUI.Button(areaRect, "Cancel Countdown"))
-                    CancelCountdown();
-            }
-            else if (currentState.Value == MatchState.Playing)
-            {
-                if (GUI.Button(areaRect, "Return to Lobby"))
-                    ReturnAllToLobby();
-            }
-        }
-
-        // 2. Countdown Display (Top-Center, visible to all players)
-        if (currentState.Value == MatchState.Countdown)
-        {
-            if (countdownStyle == null)
-            {
-                countdownStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 48,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                countdownStyle.normal.textColor = new Color(0.95f, 0.9f, 0.85f);
-            }
-
-            int secondsLeft = Mathf.CeilToInt(countdownTimer.Value);
-            Rect labelRect = new Rect(0, 40, Screen.width, 70);
-            GUI.Label(labelRect, $"Starting in {secondsLeft}...", countdownStyle);
-        }
-
-        // 3. Fullscreen Fade Overlay (drawn last so it covers everything during teleport)
+        // Fullscreen fade, covers everything during the teleport
         if (fadeAlpha > 0.001f && blackTexture != null)
         {
             Color prevColor = GUI.color;
