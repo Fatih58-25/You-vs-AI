@@ -118,18 +118,19 @@ public static partial class CharaktereEinbauen
             (float von, float bis)[] teile = name switch
             {
                 "Belly Dance" => new[] { (9f, 14.5f) }, "Locking Hip Hop Dance" => new[] { (0f, 5.2f), (5.2f, 10.9f) },
-                "Snake Hip Hop Dance" => new[] { (0f, 7.6f), (7.6f, 15.2f) }, "Thriller Part 2" => new[] { (5.2f, 11.2f) }, _ => new[] { (0f, 0f) }
+                "Snake Hip Hop Dance" => new[] { (0f, 7.6f) }, "Jumping" => new[] { (0.45f, 1.7f) }, "Thriller Part 2" => new[] { (5.2f, 11.2f) }, _ => new[] { (0f, 0f) }
             };
-            bool tanz = name.Contains("Dance") || name.StartsWith("Thriller");
-            bool laeuft = name.Contains("Walk") || name == "Running";
+            bool tanz = name.Contains("Danc") || name.StartsWith("Thriller");
+            bool laeuft = name.Contains("Walk") || name == "Catwalk" || name == "Fast Run", springt = name == "Jumping";
             var clips = new List<ModelImporterClipAnimation>();
             for (int nr = 0; nr < teile.Length; nr++)
             {
-                ModelImporterClipAnimation c = imp.defaultClipAnimations[0];
+                ModelImporterClipAnimation c = imp.defaultClipAnimations.First(x => !x.takeName.Contains("T-Pose"));
                 c.name = nr == 0 ? name : name + " " + (nr + 1);
-                c.loopTime = name != "Dying Backwards";
+                c.loopTime = name != "Dying Backwards" && name != "Sitting Down" && !springt;
                 c.lockRootRotation = true; c.keepOriginalOrientation = true;
-                c.lockRootHeightY = true; c.keepOriginalPositionY = true;
+                c.lockRootHeightY = !springt; // die Hoehe beim Springen kommt vom Spieler selbst
+                c.keepOriginalPositionY = true;
                 c.lockRootPositionXZ = !laeuft; c.keepOriginalPositionXZ = !tanz;
                 c.loopPose = tanz;
                 if (teile[nr].bis > 0f) { c.firstFrame = teile[nr].von * 30f; c.lastFrame = teile[nr].bis * 30f; }
@@ -196,7 +197,7 @@ public static partial class CharaktereEinbauen
         }
         using (var b = new Buehne())
         {
-            string[] n = { "Idle", "Walking", "Running", "Injured Walking", "Ninja Idle", "Sneak Walk", "Texting And Walking", "Belly Dance", "Locking Hip Hop Dance", "Snake Hip Hop Dance", "Thriller Part 2", "Dying Backwards" };
+            string[] n = { "Idle", "Catwalk", "Fast Run", "Injured Walking", "Ninja Idle", "Sneak Walk", "Texting And Walking", "Belly Dance", "Locking Hip Hop Dance", "Snake Hip Hop Dance", "Thriller Part 2", "Dying Backwards" };
             for (int i = 0; i < n.Length; i++)
             {
                 AnimationClip c = Clip(n[i]);

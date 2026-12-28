@@ -582,8 +582,8 @@ MonoBehaviour:
   view: {fileID: 0}
   botLampModel: {fileID: 5628082843731994015}
   botLampLight: {fileID: 7037997568619606425}
-  walkPace: 1.6785587
-  runPace: 4.419848
+  walkPace: 1.0539768
+  runPace: 3.4237602
   injuredPace: 1.6186354
   sneakPace: 2.728103
   runFrom: 4.5
@@ -591,6 +591,8 @@ MonoBehaviour:
   danceSeconds: 10
   hologramShader: {fileID: 4800000, guid: ed8044f37244bcf4f8049d945f4074ab, type: 3}
   voiceDistance: 20
+  footstep: {fileID: 8300000, guid: b363d3ff4f45b8841b3ee9f1100d9f88, type: 3}
+  footstepDistance: 13
   flashlightInHandScale: 0.6
   eyes: {x: 0, y: 0.09, z: 0.1}
   thirdPersonDistance: 2.4

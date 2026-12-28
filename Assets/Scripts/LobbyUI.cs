@@ -83,7 +83,7 @@ public class LobbyUI : MonoBehaviour
     private float copiedUntil;
     private float wheelOpenedAt;
     private bool voiceWheel;
-    private static readonly string[] DanceNames = { "belly dance", "locking", "drop", "snake", "wave", "thriller" };
+    private static readonly string[] DanceNames = { "belly dance", "locking", "drop", "snake", "groove", "thriller" };
     private static readonly string[] VoiceNames = { "hey!", "laugh", "scream", "whistle", "cough", "help" };
 
     void Awake()
@@ -132,6 +132,10 @@ public class LobbyUI : MonoBehaviour
         bool inLobby = MatchManager.Instance.CurrentState == MatchManager.MatchState.Lobby ||
                        MatchManager.Instance.CurrentState == MatchManager.MatchState.Countdown;
         if (inLobby != IsVisible) SetLobbyVisible(inLobby);
+
+        // A button that was clicked must not be pressed again by the jump key
+        UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
+        if (!typing && events != null && events.currentSelectedGameObject != null) events.SetSelectedGameObject(null);
 
         if (IsVisible) UpdateTexts();
         UpdateHints();

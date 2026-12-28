@@ -36,6 +36,23 @@ public static partial class AblaufTest
         }
         for (int d = 0; d < 6; d++) { PlayerCharacter.Local.Dance(d); yield return 1.6f; Bild("61_Tanz" + d); yield return 0.5f; }
         for (int i = 0; i < 6; i++) { PlayerCharacter.Local.Voice(i); yield return 0.3f; }
+        // Gehen, Rennen, Springen von der Seite
+        Camera sk = new GameObject("Testkamera").AddComponent<Camera>(); sk.depth = 60; sk.nearClipPlane = 0.05f; sk.fieldOfView = 50f; CharacterController lc = Ich.GetComponent<CharacterController>(); FieldInfo drei = typeof(PlayerCharacter).GetField("thirdPerson", Alles), hopp = typeof(FPSController).GetField("velocity", Alles); drei.SetValue(PlayerCharacter.Local, true);
+        AudioSource fuss = Feld<AudioSource>(PlayerCharacter.Local, "feet"); Vector3 anfang = Ich.transform.position;
+        foreach ((string was, float tempo) in new[] { ("Gehen", 3.3f), ("Rennen", 6.2f), ("Sprung", 0f) })
+        {
+            Ich.Teleport(anfang, Quaternion.Euler(0, 90, 0)); yield return 0.5f; float t = Time.realtimeSinceStartup, hoch = 0f; int bild = 0, frame = -1, schritte = 0; float gegangen = 0f;
+            if (tempo == 0f) { hopp.SetValue(Ich, new Vector3(0, 4.4f, 0)); typeof(FPSController).GetProperty("IsJumping").SetValue(Ich, true); }
+            while (Time.realtimeSinceStartup < t + 1.1f)
+            {
+                if (frame != Time.frameCount) { frame = Time.frameCount; if (tempo > 0f) lc.Move(Vector3.right * tempo * Time.deltaTime); float g = Feld<float>(PlayerCharacter.Local, "walked"); if (g < gegangen) schritte++; gegangen = g; }
+                hoch = Mathf.Max(hoch, Ich.transform.position.y - anfang.y); sk.transform.position = Ich.transform.position + new Vector3(0.6f, 0.1f, -3f); sk.transform.LookAt(Ich.transform.position + Vector3.down * 0.1f);
+                if (bild < 3 && Time.realtimeSinceStartup > t + (tempo > 0f ? 0.55f + bild * 0.18f : 0.12f + bild * 0.2f)) Bild($"61_{was}{bild++}");
+                yield return 0f;
+            }
+            Schreibe($"{was}: {Feld<string>(PlayerCharacter.Local, "state")}, {schritte} Schritte in 1,1 s, hoch {hoch:F2} m, Ton {fuss != null}");
+        }
+        drei.SetValue(PlayerCharacter.Local, false); UnityEngine.Object.Destroy(sk.gameObject); Ich.Teleport(anfang, Quaternion.identity);
 
         for (int runde = 1; runde <= 2; runde++)
         {
@@ -47,10 +64,14 @@ public static partial class AblaufTest
             R.TryGetLocal(out GameRules.Seat ich); Vector3 kammer = R.ChamberSpawn(ich.chamber);
             R.TestHack(runde == 2);
             Bild($"62_Kammer_R{runde}"); yield return 0.5f;
+            { Pose stuhl = House.Instance.Chair(ich.chamber); Ich.Teleport(stuhl.position - stuhl.rotation * Vector3.forward * 1.1f + Vector3.up * 1.05f, stuhl.rotation); yield return 2f; Bild($"62_Bildschirme_R{runde}"); yield return 0.4f; }
             if (runde == 2) foreach (string s in new[] { "hallo wo seid ihr", "Ich bin im Keller :)", "hab was gefunden" }) { lobby.SendChat(s); yield return 0.4f; }
             Vector3 vor = House.Instance.DoorFront(ich.chamber);
             Ich.Teleport(vor + Vector3.up * 1.05f + (vor - House.Instance.PortraitFront(ich.chamber)) * 0.2f, Quaternion.LookRotation(new Vector3(Mathf.Sign(kammer.x - vor.x), 0, 0))); yield return 1f; Bild($"63_Portrait_R{runde}"); yield return 0.4f;
             Schreibe($"Aus der Kammer: Tuer laesst sich noch oeffnen {UnityEngine.Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(x => x.name == $"Kammer_{ich.chamber + 1:00}_Tuer").CanInteract(Ich.gameObject)}");
+
+            if (runde == 1) foreach ((string was, Vector3 von, Vector3 nach) in new[] { ("Leichen", new Vector3(17.5f, -2.25f, -19.2f), new Vector3(12f, -3f, -16.6f)), ("Trage", new Vector3(5.6f, -2.25f, -7.8f), new Vector3(8f, -2.8f, -9.3f)), ("Kontrollraum", new Vector3(2f, -2.25f, -20f), new Vector3(2f, -2.25f, -25f)) })
+            { Ich.Teleport(von, Quaternion.LookRotation(new Vector3(nach.x - von.x, 0, nach.z - von.z))); yield return 2.5f; Bild("63_" + was); yield return 0.4f; }
 
             // Ich hole meinen Schluessel, die Testspieler suchen selbst
             foreach (ItemType art in new[] { ItemType.Key, ItemType.Flashlight, ItemType.Battery })
@@ -122,7 +143,7 @@ public static partial class AblaufTest
         Schreibe($"Nach der falschen Wahl: {Sitze()}, Fehler {R.Mistakes}, frei {GameRules.LocalIsFree}"); Bild("68_Ich_Hologramm"); yield return 0.4f;
 
         Camera kk = new GameObject("Testkamera").AddComponent<Camera>(); kk.depth = 60; kk.nearClipPlane = 0.05f; Vector3 bett = R.ChamberSpawn(ich.chamber);
-        kk.transform.position = bett + new Vector3(0.3f, 0.9f, 1.4f); kk.transform.LookAt(bett + Vector3.down * 0.9f); yield return 0.5f; Bild("68_Mein_Koerper"); yield return 0.4f; UnityEngine.Object.Destroy(kk.gameObject);
+        Pose stuhl = House.Instance.Chair(ich.chamber); kk.transform.position = stuhl.position + stuhl.rotation * new Vector3(1.3f, 1.5f, -0.9f); kk.transform.LookAt(stuhl.position + Vector3.up * 0.75f); yield return 0.5f; Bild("68_Mein_Koerper"); yield return 0.4f; UnityEngine.Object.Destroy(kk.gameObject);
 
         // Von aussen ansehen
         Camera k = new GameObject("Testkamera").AddComponent<Camera>(); k.depth = 60; k.nearClipPlane = 0.05f; k.targetDisplay = 0;
@@ -142,6 +163,13 @@ public static partial class AblaufTest
         Schreibe($"Aufgabe: {ich.task} in {House.RoomName(ich.taskRoom)}, noch {ich.taskUntil - R.Now:F0}s"); Bild("70_Aufgabe"); yield return 0.4f;
         R.HelpServerRpc(); yield return 0.6f; R.TryGetLocal(out ich); Schreibe($"Geholfen: Luft {ich.oxygen:F0}"); Bild("71_Geholfen"); yield return 5.5f;
         Vector3 ziel = ItemSpawner.Instance.RandomFloorPoint(ich.taskRoom); Ich.Teleport(ziel + Vector3.up * 1.05f, Quaternion.identity); yield return 0.6f; Bild("70_Am_Ziel"); yield return 0.3f; R.TrickServerRpc(ich.task, ich.taskRoom); yield return 0.4f; float luft = ich.oxygen; R.TryGetLocal(out ich); Schreibe($"Aufgabe erledigt: {ich.task == Trick.None}, Luft {luft:F0} -> {ich.oxygen:F0}");
+
+        // Zurueck an die Bildschirme und von dort in ein Zimmer
+        RulesUI rui = UnityEngine.Object.FindFirstObjectByType<RulesUI>(); R.HomeServerRpc(); RulesUI.Watch(true); yield return 3f; Schreibe($"Zuhause: {Vector3.Distance(Ich.transform.position, R.ChamberSpawn(ich.chamber)):F1} m vom Kammerplatz, schaut {RulesUI.Watching}"); Bild("71_Geist_Bildschirme"); yield return 0.4f;
+        Ruf(rui, "Select", 9); yield return 0.3f; { IEnumerator kl = Klick(new Vector2(1024f * Screen.width / Screen.height - 230f, 293f)); while (kl.MoveNext()) yield return kl.Current; } yield return 2f; int wo = ItemSpawner.Instance.RoomAt(Ich.transform.position + Vector3.down);
+        Schreibe($"Erschienen in {(wo < 0 ? "-" : House.RoomName(wo))} (gewaehlt study), schaut {RulesUI.Watching}"); Bild("71_Geist_im_Zimmer"); yield return 0.4f;
+        Bot verraten = UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).First(b => b.Identity == R.HackedId); Camera vk = new GameObject("Testkamera").AddComponent<Camera>(); vk.depth = 60; vk.nearClipPlane = 0.05f; R.HelpServerRpc(); float vb = Time.realtimeSinceStartup + 0.8f;
+        while (Time.realtimeSinceStartup < vb) { vk.transform.position = verraten.transform.position + verraten.transform.forward * 2.2f + Vector3.up * 0.5f; vk.transform.LookAt(verraten.transform.position); yield return 0f; } Bild("71_KI_verraten"); yield return 0.3f; UnityEngine.Object.Destroy(vk.gameObject); yield return 3f; Schreibe($"KI sieht wieder normal aus: {!Feld<bool>(verraten.GetComponent<PlayerCharacter>(), "hologram")}");
 
         // Jetzt der Richtige
         R.TryGet(R.HackedId, out GameRules.Seat ki); w = Waehle(ki.chamber, ""); while (w.MoveNext()) yield return w.Current;
@@ -196,6 +224,7 @@ public static partial class AblaufTest
         // Der KI zusehen
         ItemSpawner orte = ItemSpawner.Instance;
         for (int i = 0; i < 3; i++) { yield return 5f; int r = orte.RoomAt(ki.transform.position + Vector3.down); Schreibe($"KI bei {ki.transform.position:F1} {(r < 0 ? "-" : House.RoomName(r))}"); if (r >= 0) { Ruf(rui, "Select", r); yield return 0.3f; Bild("82_KI" + i); yield return 0.3f; } }
+        Schreibe($"Offene Kammertueren: {UnityEngine.Object.FindObjectsByType<Door>(FindObjectsSortMode.None).Count(d => d.Chamber >= 0 && d.IsOpen)}");
         foreach (Trick t in GameRules.Tricks(Role.Hacked)) { R.TrickServerRpc(t, 9); Ruf(rui, "Select", 9); yield return 1f; if (t == Trick.Monster) Bild("83_Monster"); yield return 5.2f; Schreibe($"Trick {t} gemacht"); }
         R.HelpServerRpc(); yield return 0.5f; R.TryGetLocal(out ich); Schreibe($"Geholfen: Luft {ich.oxygen:F0}"); Bild("84_Aufgaben"); yield return 0.4f;
         // Eine Aufgabe verpassen

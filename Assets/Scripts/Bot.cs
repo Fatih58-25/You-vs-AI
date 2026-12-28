@@ -165,7 +165,8 @@ public class Bot : NetworkBehaviour
         if (Time.time > nextTalk)
         {
             nextTalk = Time.time + Random.Range(45f, 110f);
-            string text = Remember(habits);
+            // Now and then the AI lays a false trail on its own
+            string text = impostor && Random.value < 0.35f ? Lie(habits, Random.Range(0, ItemSpawner.Instance.roomNames.Length)) : Remember(habits);
             if (text != null) SayAs(Identity, text);
         }
         yield return Wait(Random.Range(0.8f, 5f));
@@ -199,6 +200,9 @@ public class Bot : NetworkBehaviour
         List<GameRules.Habits.Step> steps = habits.steps;
         int length = Random.Range(40, 120); // 8 to 24 seconds
         int start = Random.Range(0, Mathf.Max(1, steps.Count - length));
+        // Not the first steps in the chamber, nobody gets in there any more
+        for (int tries = 0; tries < 10 && ItemSpawner.Instance.RoomAt(steps[start].position + Vector3.down) < 0; tries++) start = Random.Range(0, Mathf.Max(1, steps.Count - length));
+        if (ItemSpawner.Instance.RoomAt(steps[start].position + Vector3.down) < 0) yield break;
         yield return MoveTo(steps[start].position + Vector3.down, walkSpeed);
         if (Vector3.Distance(transform.position, steps[start].position) > 1.5f) yield break;
 
@@ -403,6 +407,8 @@ public class Bot : NetworkBehaviour
         foreach (Door door in DoorManager.Instance.doors)
         {
             if (door == null || door.IsOpen || door.locked) continue;
+            // The chambers stay shut, only at the start everyone leaves the own one
+            if (door.Chamber >= 0 && !(Rules.CurrentPhase == GameRules.Phase.Keys && Rules.TryGet(Identity, out GameRules.Seat me) && me.chamber == door.Chamber)) continue;
             Vector3 toDoor = door.Middle - transform.position;
             if (Mathf.Abs(toDoor.y) > 1.5f) continue;
             toDoor.y = 0f;

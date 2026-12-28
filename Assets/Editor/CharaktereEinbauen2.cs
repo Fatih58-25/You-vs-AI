@@ -72,8 +72,8 @@ public static partial class CharaktereEinbauen
         foreach (var z in m.states) m.RemoveState(z.state);
         while (c.layers.Length > 1) c.RemoveLayer(1);
 
-        foreach ((string name, string clip) in new[] { ("Idle", "Idle"), ("Walk", "Walking"), ("Run", "Running"), ("Injured", "Injured Walking"),
-            ("SneakIdle", "Ninja Idle"), ("Sneak", "Sneak Walk"), ("Dance0", "Belly Dance"), ("Dance1", "Locking Hip Hop Dance"), ("Dance2", "Locking Hip Hop Dance|2"), ("Dance3", "Snake Hip Hop Dance"), ("Dance4", "Snake Hip Hop Dance|2"), ("Dance5", "Thriller Part 2"), ("Die", "Dying Backwards") })
+        foreach ((string name, string clip) in new[] { ("Idle", "Idle"), ("Walk", "Catwalk"), ("Run", "Fast Run"), ("Jump", "Jumping"), ("Sit", "Sitting Down"), ("Injured", "Injured Walking"),
+            ("SneakIdle", "Ninja Idle"), ("Sneak", "Sneak Walk"), ("Dance0", "Belly Dance"), ("Dance1", "Locking Hip Hop Dance"), ("Dance2", "Locking Hip Hop Dance|2"), ("Dance3", "Snake Hip Hop Dance"), ("Dance4", "Dancing"), ("Dance5", "Thriller Part 2"), ("Die", "Dying Backwards") })
         {
             AnimatorState z = m.AddState(name);
             z.motion = Clip(clip); z.iKOnFeet = true; z.speedParameter = "Speed"; z.speedParameterActive = true;
@@ -200,7 +200,7 @@ public static partial class CharaktereEinbauen
     private static void Messen()
     {
         log = new StringBuilder();
-        foreach (string clip in new[] { "Belly Dance", "Locking Hip Hop Dance", "Snake Hip Hop Dance", "Thriller Part 2" })
+        foreach (string clip in new[] { "Belly Dance", "Locking Hip Hop Dance", "Snake Hip Hop Dance", "Thriller Part 2", "Dancing" })
             using (var b = new Buehne())
             {
                 AnimationClip c = Clip(clip); Schreibe($"# {clip} {c.length:F2}s");
@@ -240,10 +240,11 @@ public static partial class CharaktereEinbauen
         var s = new SerializedObject(p);
         s.FindProperty("placeholder").objectReferenceValue = g.transform.Find("Capsule").GetComponent<Renderer>();
         s.FindProperty("view").objectReferenceValue = g.GetComponentInChildren<Camera>(true);
-        foreach ((string feld, string clip) in new[] { ("walkPace", "Walking"), ("runPace", "Running"), ("injuredPace", "Injured Walking"), ("sneakPace", "Sneak Walk") })
+        foreach ((string feld, string clip) in new[] { ("walkPace", "Catwalk"), ("runPace", "Fast Run"), ("injuredPace", "Injured Walking"), ("sneakPace", "Sneak Walk") })
         {
             float t = Schritttempo(clip); if (t > 0.3f) s.FindProperty(feld).floatValue = t;
         }
+        var fps = new SerializedObject(g.GetComponent<FPSController>()); fps.FindProperty("walkSpeed").floatValue = 3.3f; fps.ApplyModifiedPropertiesWithoutUndo();
         s.ApplyModifiedPropertiesWithoutUndo();
         PrefabUtility.SaveAsPrefabAsset(g, pfad); PrefabUtility.UnloadPrefabContents(g);
     }

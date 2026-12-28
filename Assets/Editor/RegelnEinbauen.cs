@@ -59,12 +59,98 @@ public static partial class CharaktereEinbauen
         so.ApplyModifiedPropertiesWithoutUndo();
         so = new SerializedObject(go.AddComponent<RulesUI>());
         so.FindProperty("font").objectReferenceValue = Lade<Font>("Assets/UI/IrishGrover-Regular.ttf");
+        Renderer[] schirme = HausTeile(go.transform);
+        so.FindProperty("monitorMaterial").objectReferenceValue = Lade<Material>(Stoffe + "Monitor.mat");
+        Liste("monitors", schirme);
         so.ApplyModifiedPropertiesWithoutUndo();
         // Die kleine Lampe im Aufzug ist sonst bei geschlossenen Tueren kaum zu sehen
         HausLichter licht = Object.FindFirstObjectByType<HausLichter>(); int kammer = licht.lampen.FindIndex(x => x != null && x.name.StartsWith("Kammer_"));
         for (int i = 0; i < licht.lampen.Count; i++) if (licht.lampen[i] != null && licht.lampen[i].name.StartsWith("Aufzug_")) { licht.staerken[i] = licht.staerken[kammer] * 1.5f; licht.lampen[i].range = 4f; licht.lampen[i].intensity = licht.staerken[i]; EditorUtility.SetDirty(licht.lampen[i]); }
         EditorUtility.SetDirty(licht);
         Schreibe("Regeln eingebaut");
+    }
+
+    /// <summary>Bildschirme bekommen fuer jede Flaeche ein eigenes Material, auf den Tischen im Keller liegen Zombies statt der Kloetze.</summary>
+    private static Renderer[] HausTeile(Transform regeln)
+    {
+        const string datei = "Assets/Scenes/HouseMeshes.asset";
+        AssetDatabase.DeleteAsset(datei);
+        bool neu = true;
+        void Merke(Mesh m) { if (neu) AssetDatabase.CreateAsset(m, datei); else AssetDatabase.AddObjectToAsset(m, datei); neu = false; }
+        var teile = GameObject.Find("Game_area1").GetComponentsInChildren<MeshFilter>(true).GroupBy(f => f.name).ToDictionary(g => g.Key, g => g.First());
+        // Immer vom Original ausgehen, damit man das mehrmals machen kann
+        Mesh Original(MeshFilter f) => PrefabUtility.GetCorrespondingObjectFromOriginalSource(f) is MeshFilter o && o != null ? o.sharedMesh : f.sharedMesh;
+        Material[] Farben(MeshFilter f) => PrefabUtility.GetCorrespondingObjectFromOriginalSource(f.GetComponent<Renderer>()) is Renderer o && o != null ? o.sharedMaterials : f.GetComponent<Renderer>().sharedMaterials;
+
+        Material schirm = Lade<Material>(Stoffe + "Monitor.mat");
+        if (schirm == null) { schirm = new Material(Shader.Find("Unlit/Texture")); AssetDatabase.CreateAsset(schirm, Stoffe + "Monitor.mat"); }
+        var schirme = new List<Renderer>();
+        foreach (MeshFilter f in teile.Where(t => t.Key.StartsWith("B_Control_CRT_") || t.Key.EndsWith("_Bildschirme")).OrderBy(t => t.Key).Select(t => t.Value))
+        {
+            Mesh alt = Original(f), m = new Mesh { name = f.name }; int[] tri = Enumerable.Range(0, alt.subMeshCount).SelectMany(i => alt.GetTriangles(i)).ToArray();
+            // Jede Flaeche = zwei Dreiecke, die sich Ecken teilen
+            var flaechen = new List<List<int>>();
+            for (int i = 0; i < tri.Length; i += 3)
+            {
+                List<int> da = flaechen.FirstOrDefault(l => l.Contains(tri[i]) || l.Contains(tri[i + 1]) || l.Contains(tri[i + 2]));
+                if (da == null) flaechen.Add(da = new List<int>());
+                da.AddRange(new[] { tri[i], tri[i + 1], tri[i + 2] });
+            }
+            Vector3[] p = alt.vertices; Vector2[] uv = alt.uv;
+            foreach (List<int> l in flaechen)
+            {
+                float u0 = l.Min(i => uv[i].x), u1 = l.Max(i => uv[i].x), v0 = l.Min(i => uv[i].y), v1 = l.Max(i => uv[i].y);
+                foreach (int i in l.Distinct().ToArray()) uv[i] = new Vector2(Mathf.InverseLerp(u0, u1, uv[i].x), Mathf.InverseLerp(v0, v1, uv[i].y));
+            }
+            m.vertices = p; m.normals = alt.normals; m.uv = uv; m.subMeshCount = flaechen.Count;
+            for (int i = 0; i < flaechen.Count; i++) m.SetTriangles(flaechen[i], i);
+            m.RecalculateBounds(); Merke(m);
+            f.sharedMesh = m; Renderer r = f.GetComponent<Renderer>(); r.sharedMaterials = flaechen.Select(_ => schirm).ToArray();
+            GameObjectUtility.SetStaticEditorFlags(f.gameObject, 0); schirme.Add(r);
+        }
+        Schreibe($"Bildschirme: {schirme.Count} Geraete, {schirme.Sum(r => r.sharedMaterials.Length)} Bilder");
+
+        // Kloetze weg
+        foreach ((string name, string[] weg) in new[] { ("B_Morgue_MorgueTable_01", new[] { "M_BaseSheet", "M_BaseBone" }), ("B_Morgue_MorgueTable_02", new[] { "M_BaseSheet", "M_BaseBone" }), ("B_Morgue_MorgueTable_03", new[] { "M_BaseSheet", "M_BaseBone" }), ("B_Corridor_Gurney_01", new[] { "M_BaseSheet", "M_BaseBone" }), ("B_Morgue_Details", new[] { "M_BaseSheet" }) })
+        {
+            MeshFilter f = teile[name]; Mesh alt = Original(f); Material[] farben = Farben(f);
+            int[] bleibt = Enumerable.Range(0, alt.subMeshCount).Where(i => !weg.Any(w => farben[i].name.StartsWith(w))).ToArray();
+            Mesh m = Object.Instantiate(alt); m.name = name; m.subMeshCount = bleibt.Length;
+            for (int i = 0; i < bleibt.Length; i++) m.SetTriangles(alt.GetTriangles(bleibt[i]), i);
+            m.RecalculateBounds(); Merke(m); f.sharedMesh = m; f.GetComponent<Renderer>().sharedMaterials = bleibt.Select(i => farben[i]).ToArray();
+        }
+        if (teile.TryGetValue("B_Storage_CageBones_01", out MeshFilter knochen)) knochen.gameObject.SetActive(false);
+
+        // Zombies: einmal gerade hingelegt, einmal so wie sie umfallen
+        (Mesh, Material[]) Leiche(string clip, float zeit)
+        {
+            using (var b = new Buehne())
+            {
+                GameObject z = b.Figur(Lade<GameObject>(Monster + "Zombie.prefab"), Clip(clip), zeit);
+                var stuecke = new List<CombineInstance>(); var farben = new List<Material>();
+                foreach (SkinnedMeshRenderer s in z.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var t = new Mesh(); s.BakeMesh(t, true);
+                    for (int i = 0; i < t.subMeshCount; i++) { stuecke.Add(new CombineInstance { mesh = t, subMeshIndex = i, transform = s.transform.localToWorldMatrix }); farben.Add(s.sharedMaterials[i]); }
+                }
+                var m = new Mesh { name = "Zombie " + clip, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.CombineMeshes(stuecke.ToArray(), false, true); Merke(m); return (m, farben.ToArray());
+            }
+        }
+        var gerade = Leiche("Idle", 0.5f); var gefallen = Leiche("Dying Backwards", 4.55f);
+        void Lege((Mesh, Material[]) was, Vector3 wo, Quaternion wie)
+        {
+            var g = new GameObject("Dead zombie", typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(regeln); g.transform.SetPositionAndRotation(wo, wie);
+            g.GetComponent<MeshFilter>().sharedMesh = was.Item1; g.GetComponent<MeshRenderer>().sharedMaterials = was.Item2;
+        }
+        // Auf dem Ruecken: Gesicht nach oben, Kopf dorthin, wo vorher der Klotz lag
+        void Tisch(string name, Vector3 kopf) { MeshFilter f = teile[name]; Bounds b = f.sharedMesh.GetSubMesh(0).bounds; b = new Bounds(f.transform.TransformPoint(b.center), f.transform.TransformVector(b.size)); float hoch = gerade.Item1.bounds.max.y, dick = 0.11f; Lege(gerade, new Vector3(b.center.x, b.max.y + dick, b.center.z) - kopf * hoch * 0.5f, Quaternion.LookRotation(Vector3.up, kopf)); }
+        Tisch("B_Morgue_MorgueTable_01", Vector3.forward); Tisch("B_Morgue_MorgueTable_02", Vector3.forward); Tisch("B_Morgue_MorgueTable_03", Vector3.forward); Tisch("B_Corridor_Gurney_01", Vector3.left);
+        Vector3 boden = new Vector3(10.6f, -3.33f, -20.2f); Lege(gefallen, boden, Quaternion.Euler(0f, 215f, 0f));
+        // Dort sollen keine Sachen liegen
+        ItemSpawner orte = Object.FindFirstObjectByType<ItemSpawner>(); int[] gut = Enumerable.Range(0, orte.points.Length).Where(i => (orte.points[i] - boden).magnitude > 1.1f && !(orte.pointOnFurniture[i] && teile.Any(t => (t.Key.StartsWith("B_Morgue_MorgueTable") || t.Key == "B_Corridor_Gurney_01") && (t.Value.GetComponent<Renderer>().bounds.center - orte.points[i]).magnitude < 1.3f))).ToArray();
+        Schreibe($"Leichen: 5, {orte.points.Length - gut.Length} Ablageplaetze weniger");
+        orte.points = gut.Select(i => orte.points[i]).ToArray(); int[] raeume = orte.pointRooms; bool[] moebel = orte.pointOnFurniture; orte.pointRooms = gut.Select(i => raeume[i]).ToArray(); orte.pointOnFurniture = gut.Select(i => moebel[i]).ToArray(); EditorUtility.SetDirty(orte);
+        return schirme.ToArray();
     }
 
     private static Material Stoffe2(string name, Texture2D bild, bool durchsichtig)
@@ -85,7 +171,7 @@ public static partial class CharaktereEinbauen
     /// <summary>Weisse Umrisse der Figuren mitten im Tanz.</summary>
     private static void Tanzsymbole()
     {
-        (string clip, float zeit)[] t = { ("Belly Dance", 1.4f), ("Locking Hip Hop Dance", 3.0f), ("Locking Hip Hop Dance|2", 0.5f), ("Snake Hip Hop Dance", 3.6f), ("Snake Hip Hop Dance|2", 2.6f), ("Thriller Part 2", 2.4f) };
+        (string clip, float zeit)[] t = { ("Belly Dance", 1.4f), ("Locking Hip Hop Dance", 3.0f), ("Locking Hip Hop Dance|2", 0.5f), ("Snake Hip Hop Dance", 3.6f), ("Dancing", 6.1f), ("Thriller Part 2", 2.4f) };
         for (int i = 0; i < t.Length; i++)
             using (var b = new Buehne())
             {
@@ -109,6 +195,8 @@ public static partial class CharaktereEinbauen
             if (pfad == BotPfad && Lade<GameObject>(BotPfad) == null) AssetDatabase.CopyAsset("Assets/Prefabs/Player.prefab", BotPfad);
             GameObject g = PrefabUtility.LoadPrefabContents(pfad);
             var figur = new SerializedObject(g.GetComponent<PlayerCharacter>());
+            figur.FindProperty("footstep").objectReferenceValue = Lade<AudioClip>("Assets/Music/Footstep.wav");
+            foreach (string tempo in new[] { "walkPace", "runPace", "injuredPace", "sneakPace" }) if (pfad == BotPfad) figur.FindProperty(tempo).floatValue = new SerializedObject(Lade<GameObject>("Assets/Prefabs/Player.prefab").GetComponent<PlayerCharacter>()).FindProperty(tempo).floatValue;
             figur.FindProperty("hologramShader").objectReferenceValue = Lade<Shader>(Ordner + "Hologram.shader");
             if (pfad == BotPfad && g.GetComponent<Bot>() == null)
             {

@@ -73,7 +73,7 @@ public class Door : MonoBehaviour, IInteractable
         if (Chamber >= 0 && rules != null && rules.TryGetLocal(out GameRules.Seat me))
         {
             // Prisoners stay inside. For the escape everyone can get back into the own chamber
-            if (me.role == GameRules.Role.Hacked || rules.CurrentPhase == GameRules.Phase.Escape) return me.chamber == Chamber && rules.CurrentPhase == GameRules.Phase.Escape && !IsOpen;
+            if (me.role == GameRules.Role.Hacked || me.role == GameRules.Role.Hologram || rules.CurrentPhase == GameRules.Phase.Escape) return me.chamber == Chamber && rules.CurrentPhase == GameRules.Phase.Escape && !IsOpen;
         }
 
         if (openFromInsideOnly)

@@ -32,6 +32,7 @@ public class House : MonoBehaviour
         public Transform cabin;
         public readonly List<(Transform t, Vector3 closed, Vector3 open)> upper = new List<(Transform, Vector3, Vector3)>(), lower = new List<(Transform, Vector3, Vector3)>();
         public Vector3 cabinTop, portraitFront, doorFront, toCorridor;
+        public Pose chair;
         public float upperOpen, lowerOpen, blinkUntil;
         public int shownCharacter = -1, elevator, stamps;
         public readonly List<GameObject> marks = new List<GameObject>();
@@ -60,6 +61,8 @@ public class House : MonoBehaviour
     }
 
     public Vector3 PortraitFront(int chamber) => chambers[chamber].portraitFront;
+    /// <summary>On the floor under the chair, looking at the screens.</summary>
+    public Pose Chair(int chamber) => chambers[chamber].chair;
     public Vector3 DoorFront(int chamber) => chambers[chamber].doorFront;
     public Vector3 CabinFloor(int chamber, bool below) => chambers[chamber].cabinTop + (below ? Vector3.down * ElevatorDepth : Vector3.zero);
 
@@ -108,7 +111,10 @@ public class House : MonoBehaviour
             AddFixture(Fixture.Kind.Portrait, i, middle, new Vector3(0.5f, 0.8f, 0.6f));
             Vector3 key = parts[$"Aufzug_{n}_Schluesselschalter"].GetComponent<Renderer>().bounds.center;
             AddFixture(Fixture.Kind.ElevatorSwitch, i, key, Vector3.one * 0.5f);
-            AddFixture(Fixture.Kind.Screens, i, parts[$"Kammer_{n}_Bildschirme"].GetComponent<Renderer>().bounds.center, Vector3.one * 0.6f);
+            Vector3 screens = parts[$"Kammer_{n}_Bildschirme"].GetComponent<Renderer>().bounds.center, seat = parts[$"Kammer_{n}_Stuhl"].GetComponent<Renderer>().bounds.center;
+            AddFixture(Fixture.Kind.Screens, i, screens, Vector3.one * 0.6f);
+            Vector3 ahead = new Vector3(screens.x - seat.x, 0f, screens.z - seat.z);
+            c.chair = new Pose(new Vector3(seat.x, Origin.y, seat.z) + ahead.normalized * 0.04f, Quaternion.LookRotation(ahead));
         }
 
         exitLeaves = new[] { parts["Ausgangstuer_L"], parts["Ausgangstuer_R"] };
@@ -211,7 +217,7 @@ public class House : MonoBehaviour
         }
         // The portrait tells what became of the player. The hacked one looks like everybody else
         if (character >= 0)
-            c.portrait.sharedMaterial.color = seat.LooksActive || rules.CurrentPhase == GameRules.Phase.Escape ? Color.white : seat.role == GameRules.Role.Hologram ? new Color(0.35f, 0.6f, 1f) : new Color(0.3f, 0.3f, 0.3f);
+            c.portrait.sharedMaterial.color = Time.time < c.blinkUntil && Mathf.Repeat(Time.time, 0.3f) < 0.15f ? new Color(1f, 0.15f, 0.1f) : seat.LooksActive || rules.CurrentPhase == GameRules.Phase.Escape ? Color.white : seat.role == GameRules.Role.Hologram ? new Color(0.35f, 0.6f, 1f) : new Color(0.3f, 0.3f, 0.3f);
 
         bool green = rules.ChosenChamber == index || (rules.CurrentPhase == GameRules.Phase.Escape && used);
         bool lit = Time.time > c.blinkUntil || Mathf.Repeat(Time.time, 0.3f) < 0.15f;

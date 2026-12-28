@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>Everything the player can put on another key in the settings.</summary>
-public enum GameKey { Forward, Back, Left, Right, Sprint, Crouch, Interact, Bag, MoveItem, Flashlight, Reload, Chat, Dance, View, Voice }
+public enum GameKey { Forward, Back, Left, Right, Sprint, Crouch, Interact, Bag, MoveItem, Flashlight, Reload, Chat, Dance, View, Voice, Jump, Home }
 
 /// <summary>The current key for every action. Changes are remembered on this computer.</summary>
 public static class Keys
@@ -11,7 +11,7 @@ public static class Keys
     private static readonly KeyCode[] Standard =
     {
         KeyCode.W, KeyCode.S, KeyCode.A, KeyCode.D, KeyCode.LeftShift, KeyCode.C, KeyCode.E, KeyCode.Tab, KeyCode.M,
-        KeyCode.F, KeyCode.R, KeyCode.T, KeyCode.B, KeyCode.Q, KeyCode.V
+        KeyCode.F, KeyCode.R, KeyCode.T, KeyCode.B, KeyCode.Q, KeyCode.V, KeyCode.Space, KeyCode.H
     };
 
     private static KeyCode[] current;

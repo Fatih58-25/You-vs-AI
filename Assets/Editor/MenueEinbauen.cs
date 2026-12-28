@@ -339,14 +339,14 @@ public static class MenueEinbauen
 
         // Tasten, zwei Spalten in der Reihenfolge von GameKey
         RectTransform tasten = Innen(Kasten("KeysPage", seite), 48, 116, 481, 370);
-        string[] texte = { "forward", "back", "left", "right", "sprint", "crouch", "interact", "bag", "move item", "flashlight", "change battery", "chat", "dance moves", "camera", "sounds" };
+        string[] texte = { "forward", "back", "left", "right", "sprint", "crouch", "interact", "bag", "move item", "flashlight", "change battery", "chat", "dance moves", "camera", "sounds", "jump", "hologram: home" };
         var tastenKnoepfe = new Button[texte.Length];
         for (int i = 0; i < texte.Length; i++)
         {
-            float x = i < 8 ? 0 : 250, y = (i < 8 ? i : i - 8) * 36;
-            Innen(Schrift(texte[i], tasten, texte[i], 18, Color.white, TextAnchor.MiddleLeft).rectTransform, x, y, 140, 31);
+            float x = i < 9 ? 0 : 250, y = (i < 9 ? i : i - 9) * 32;
+            Innen(Schrift(texte[i], tasten, texte[i], 18, Color.white, TextAnchor.MiddleLeft).rectTransform, x, y, 140, 28);
             tastenKnoepfe[i] = Knopf("Key " + texte[i], tasten, "", 18, out RectTransform tr);
-            Innen(tr, x + 143, y, 88, 31);
+            Innen(tr, x + 143, y, 88, 28);
         }
         Innen(Schrift("Fixed", tasten, "always: [esc] menu   [1-8] quick slots   [right mouse] look in the lobby", 14, new Color(1f, 1f, 1f, 0.5f)).rectTransform, 0, 294, 481, 20);
         Button zuruecksetzen = Knopf("ResetKeys", tasten, "RESET KEYS", 15, out RectTransform zs);

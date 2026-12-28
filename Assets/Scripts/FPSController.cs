@@ -13,10 +13,12 @@ public class FPSController : NetworkBehaviour
     [SerializeField] private AudioListener audioListener;
 
     [Header("Movement Settings")]
-    [SerializeField] private float walkSpeed = 3.8f;
+    [SerializeField] private float walkSpeed = 3.3f;
     [SerializeField] private float sprintSpeed = 6.2f;
     [SerializeField] private float crouchSpeed = 2.0f;
     [SerializeField] private float gravity = -15.0f;
+    [Tooltip("Speed upwards, 4.4 is about 65 cm high.")]
+    [SerializeField] private float jumpSpeed = 4.4f;
     [SerializeField] private SprintMode sprintMode = SprintMode.Hold;
 
     [Header("Crouch Settings")]
@@ -81,6 +83,10 @@ public class FPSController : NetworkBehaviour
     private bool isMenuOpen = false;
 
     public bool IsCrouching => isCrouching;
+    /// <summary>In the air after a jump, not just walking down stairs.</summary>
+    public bool IsJumping { get; private set; }
+    /// <summary>Holograms fly and need no ground.</summary>
+    [System.NonSerialized] public bool flying;
     /// <summary>Looking down is positive, in degrees.</summary>
     public float Pitch => xRotation;
     /// <summary>What walking and limping add to the camera position.</summary>
@@ -195,7 +201,17 @@ public class FPSController : NetworkBehaviour
     void HandleMove()
     {
         if (controller.isGrounded && velocity.y < 0f)
+        {
             velocity.y = -2f;
+            IsJumping = false;
+            if (Keys.Down(GameKey.Jump) && !isCrouching && !IsDead && !flying)
+            {
+                velocity.y = jumpSpeed;
+                IsJumping = true;
+            }
+        }
+        // Head against the ceiling
+        if (velocity.y > 0f && (controller.collisionFlags & CollisionFlags.Above) != 0) velocity.y = 0f;
 
         float inputX = Keys.Axis(GameKey.Left, GameKey.Right);
         float inputZ = Keys.Axis(GameKey.Back, GameKey.Forward);
@@ -374,6 +390,7 @@ public class FPSController : NetworkBehaviour
             net.Teleport(transform.position, transform.rotation, transform.localScale);
 
         velocity = Vector3.zero;
+        IsJumping = false;
         xRotation = 0f;
         currentTilt = 0f;
         bobTimer = 0f;

@@ -21,7 +21,7 @@ public class GameRules : NetworkBehaviour
     public enum Role : byte { Active, Hacked, Hologram, Freed, Escaped }
 
     /// <summary>What prisoners can do for the AI.</summary>
-    public enum Trick : byte { None, Lights, Noise, Door, Monster, Lie, MoveItem, Trap }
+    public enum Trick : byte { None, Lights, Noise, Door, Monster, MoveItem, Trap }
 
     /// <summary>One player of this match. Test players without a computer behind them have ids from FirstBotId.</summary>
     public struct Seat : INetworkSerializable, IEquatable<Seat>
@@ -495,7 +495,7 @@ public class GameRules : NetworkBehaviour
 
     public static Trick[] Tricks(Role role) => role == Role.Hologram
         ? new[] { Trick.Noise, Trick.Door, Trick.MoveItem, Trick.Trap }
-        : new[] { Trick.Lights, Trick.Noise, Trick.Door, Trick.Monster, Trick.Lie };
+        : new[] { Trick.Lights, Trick.Noise, Trick.Door, Trick.Monster };
 
     [ServerRpc(RequireOwnership = false)]
     public void TrickServerRpc(Trick trick, int room, ServerRpcParams rpc = default)
@@ -537,9 +537,6 @@ public class GameRules : NetworkBehaviour
             case Trick.Monster:
                 MonsterSpawner.Instance.AppearIn(room);
                 break;
-            case Trick.Lie:
-                Bot.SayAs(hackedId.Value, Bot.Lie(HabitsOf(hackedId.Value), room));
-                break;
             case Trick.MoveItem:
                 spots.MoveOneFrom(room);
                 EffectClientRpc(Trick.Noise, Random.Range(0, 1000), place);
@@ -550,7 +547,27 @@ public class GameRules : NetworkBehaviour
         }
     }
 
-    /// <summary>Secretly helping: the own lamp blinks, or the hologram lights up. The AI notices every time.</summary>
+    /// <summary>A hologram goes back to its chamber, where it can use the screens.</summary>
+    [ServerRpc(RequireOwnership = false)]
+    public void HomeServerRpc(ServerRpcParams rpc = default)
+    {
+        if (phase.Value == Phase.Hunt && TryGet(rpc.Receive.SenderClientId, out Seat seat) && seat.alive && seat.role == Role.Hologram)
+            MatchManager.Instance.MovePlayer(seat.id, ChamberSpawn(seat.chamber), ChamberRotation(seat.chamber));
+    }
+
+    /// <summary>From the screens a hologram appears in any room.</summary>
+    [ServerRpc(RequireOwnership = false)]
+    public void AppearServerRpc(int room, ServerRpcParams rpc = default)
+    {
+        if (phase.Value != Phase.Hunt || room < 0 || room >= ItemSpawner.Instance.roomNames.Length) return;
+        if (!TryGet(rpc.Receive.SenderClientId, out Seat seat) || !seat.alive || seat.role != Role.Hologram) return;
+        Vector3 place = ItemSpawner.Instance.RandomFloorPoint(room), look = ItemSpawner.Instance.RoomCenter(room) - place;
+        look.y = 0f;
+        MatchManager.Instance.MovePlayer(seat.id, place + Vector3.up * 1.05f, look.sqrMagnitude < 0.1f ? Quaternion.identity : Quaternion.LookRotation(look));
+    }
+
+    /// <summary>Secretly helping. The hacked one lets lamp and portrait at the own door blink, so everyone can see who it is.
+    /// A hologram makes the body of the AI glitch for a moment. The AI notices every time.</summary>
     [ServerRpc(RequireOwnership = false)]
     public void HelpServerRpc(ServerRpcParams rpc = default)
     {
@@ -565,7 +582,16 @@ public class GameRules : NetworkBehaviour
         incidents[id] = count + 1;
         seat.oxygen = Mathf.Max(0f, seat.oxygen - helpCost * (1f + count * 0.5f));
         seats[i] = seat;
-        SignClientRpc(id, seat.role == Role.Hacked ? seat.chamber : -1);
+        if (seat.role == Role.Hacked)
+        {
+            SignClientRpc(id, seat.chamber);
+            TellActive("something is blinking at the portraits in the start hallway...", 8f);
+        }
+        else
+        {
+            SignClientRpc(hackedId.Value, -1);
+            TellActive("a hologram is helping you! watch the others closely, one of them is glitching...", 8f);
+        }
         Tell(id, "the ai has noticed that... it takes your air", 5f);
     }
 
@@ -864,6 +890,6 @@ public class GameRules : NetworkBehaviour
     private void SignClientRpc(ulong id, int chamber)
     {
         if (chamber >= 0) House.Instance.Blink(chamber);
-        else if (NetworkManager.SpawnManager.GetPlayerNetworkObject(id) is NetworkObject player && player != null) player.GetComponent<PlayerCharacter>().Flare();
+        else foreach (PlayerCharacter body in FindObjectsByType<PlayerCharacter>(FindObjectsSortMode.None)) if (body.Identity == id) body.Flare();
     }
 }
