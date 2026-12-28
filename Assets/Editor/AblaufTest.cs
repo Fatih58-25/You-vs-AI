@@ -247,7 +247,7 @@ public static partial class AblaufTest
                 ding.Interact(ich2.gameObject); yield return 0.2f; Ruf(InventoryManager.LocalInstance, "ConfirmPlaceItem", Array.FindIndex(InventoryManager.LocalInstance.Slots, x => x.IsEmpty)); yield return 0.3f; InventoryManager.LocalInstance.SetInventoryOpen(false);
                 Schreibe($"{art} aufgehoben: Strom weg {MatchManager.Instance.PowerOut}");
             }
-            R.TestHack(false); for (int i = 0; i < R.Count; i++) if (R.Get(i).id >= GameRules.FirstBotId) MatchManager.Instance.ReportFound(R.Get(i).id, ItemType.Key);
+            R.TestHack(false); for (int i = 0; i < R.Count; i++) if (R.Get(i).id >= GameRules.FirstBotId) foreach (ItemType art in new[] { ItemType.Key, ItemType.Flashlight, ItemType.Battery }) MatchManager.Instance.ReportFound(R.Get(i).id, art);
             Schreibe($"Alle Schluessel gemeldet: Strom weg {MatchManager.Instance.PowerOut}"); float weg = Time.realtimeSinceStartup;
             ich2.Teleport(new Vector3(-6f + 3.6f - 5.5f, -2.25f, -18.5f), Quaternion.Euler(0, 90, 0)); ich2.Teleport(Feld<Vector3[]>(MonsterSpawner.Instance, "cages")[0] + new Vector3(-3.6f, 1.05f, -0.3f), Quaternion.LookRotation(Vector3.right));
             for (int i = 0; i < 6; i++) { yield return 0.35f; Bild("50_Flackern" + i); }

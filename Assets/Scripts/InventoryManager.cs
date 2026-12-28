@@ -407,6 +407,19 @@ public class InventoryManager : NetworkBehaviour
         return false;
     }
 
+    /// <summary>For testing: puts something straight into the bag if there is none yet.</summary>
+    public void Give(ItemData item)
+    {
+        if (HasItemOfType(item.itemType)) return;
+        for (int i = 0; i < SlotCount; i++)
+        {
+            if (!slots[i].IsEmpty) continue;
+            slots[i].item = item;
+            slots[i].amount = 1;
+            return;
+        }
+    }
+
     public bool HasFreeSlot()
     {
         for (int i = 0; i < SlotCount; i++)
@@ -420,10 +433,10 @@ public class InventoryManager : NetworkBehaviour
     {
         if (item == null) return false;
 
-        // Enforce max 1 key per player
-        if (item.itemType == ItemType.Key && HasItemOfType(ItemType.Key))
+        // Max 1 key and 1 flashlight per player, everyone needs one
+        if ((item.itemType == ItemType.Key || item.itemType == ItemType.Flashlight) && HasItemOfType(item.itemType))
         {
-            Debug.Log("[Inventory] You can only carry 1 key at a time!");
+            RulesUI.Show($"you already have a {(item.itemType == ItemType.Key ? "key" : "flashlight")}, leave this one for the others", 3f);
             return false;
         }
 

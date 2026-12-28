@@ -36,7 +36,7 @@ public class MatchManager : NetworkBehaviour
 
     [Header("Power Cut")]
     [Tooltip("Everyone has to find each of these once before the power goes out.")]
-    [SerializeField] private ItemType[] itemsForPowerCut = { ItemType.Key };
+    [SerializeField] private ItemType[] itemsForPowerCut = { ItemType.Key, ItemType.Flashlight, ItemType.Battery };
     [Tooltip("Chat messages during the match, from all players together.")]
     [SerializeField] [Min(0)] private int messagesForPowerCut = 0;
     [Tooltip("The lamps flicker this long before it is dark and the monsters break out.")]
@@ -74,6 +74,7 @@ public class MatchManager : NetworkBehaviour
     );
 
     private readonly NetworkVariable<int> keysFound = new NetworkVariable<int>(0);
+    private readonly NetworkVariable<int> playersReady = new NetworkVariable<int>(0);
 
     public MatchState CurrentState => currentState.Value;
     /// <summary>The power has failed: first the lamps flicker, then it is dark.</summary>
@@ -85,6 +86,8 @@ public class MatchManager : NetworkBehaviour
     public Transform[] ChamberSpawns => mansionSpawnPoints;
     /// <summary>Players who have found their key.</summary>
     public int KeysFound => keysFound.Value;
+    /// <summary>How many have found everything that is needed before the power cut.</summary>
+    public int PlayersReady => playersReady.Value;
     public MatchSettings Settings => settings;
 
     private float fadeAlpha = 0f;
@@ -202,6 +205,19 @@ public class MatchManager : NetworkBehaviour
         {
             GameRules.Instance.TestHack(Input.GetKeyDown(KeyCode.O));
             SetPowerOut(!PowerOut);
+            // Whoever skips the search still gets what is needed for the dark
+            if (PowerOut && InventoryManager.LocalInstance != null)
+                foreach (ItemSpawner.Entry entry in ItemSpawner.Instance.items)
+                {
+                    ItemData item = entry.prefab.GetComponent<WorldItem>().ItemData;
+                    if (System.Array.IndexOf(itemsForPowerCut, item.itemType) >= 0) InventoryManager.LocalInstance.Give(item);
+                }
+        }
+
+        if (currentState.Value == MatchState.Playing && !powerCutDone && Time.time >= nextSupply)
+        {
+            nextSupply = Time.time + 5f;
+            CheckSupply();
         }
 
         if (currentState.Value == MatchState.Countdown)
@@ -288,7 +304,7 @@ public class MatchManager : NetworkBehaviour
         if (!IsServer || powerCutDone || rules.CurrentPhase != GameRules.Phase.Keys) return;
 
         bool everyone = true;
-        int alive = 0, keys = 0;
+        int alive = 0, keys = 0, ready = 0;
         string progress = $"[Power] chat {chatMessages}/{messagesForPowerCut}";
         for (int i = 0; i < rules.Count; i++)
         {
@@ -301,14 +317,33 @@ public class MatchManager : NetworkBehaviour
             foreach (ItemType type in itemsForPowerCut)
                 if (!HasFound(seat.id, type)) missing += " " + type;
             everyone &= missing == "";
+            if (missing == "") ready++;
             progress += $" | {GameRules.NameOf(seat.id)}: {(missing == "" ? "has everything" : "needs" + missing)}";
         }
         keysFound.Value = keys;
+        playersReady.Value = ready;
         Debug.Log(progress);
 
         if (!everyone || alive == 0 || chatMessages < messagesForPowerCut) return;
         powerCutDone = true;
         SetPowerOut(true);
+    }
+
+    private float nextSupply;
+
+    /// <summary>Somebody may have taken more than one of something: put new ones into the house, so everyone can finish the search.</summary>
+    private void CheckSupply()
+    {
+        GameRules rules = GameRules.Instance;
+        if (rules.CurrentPhase != GameRules.Phase.Keys) return;
+        WorldItem[] things = FindObjectsByType<WorldItem>(FindObjectsSortMode.None);
+        foreach (ItemType type in itemsForPowerCut)
+        {
+            int missing = 0;
+            for (int i = 0; i < rules.Count; i++) if (rules.Get(i).alive && !HasFound(rules.Get(i).id, type)) missing++;
+            foreach (WorldItem thing in things) if (thing.IsSpawned && thing.ItemData.itemType == type) missing--;
+            for (; missing > 0; missing--) ItemSpawner.Instance.SpawnOne(type);
+        }
     }
 
     /// <summary>Server only: puts a player somewhere else, the bag stays as it is.</summary>
@@ -344,6 +379,7 @@ public class MatchManager : NetworkBehaviour
         chatMessages = 0;
         found.Clear();
         keysFound.Value = 0;
+        playersReady.Value = 0;
         currentState.Value = MatchState.Playing;
 
         // 1. Fade all players to black

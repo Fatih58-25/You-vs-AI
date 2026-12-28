@@ -44,7 +44,7 @@ public static partial class CharaktereEinbauen
         so.FindProperty("botPrefab").objectReferenceValue = bot; so.FindProperty("navMesh").objectReferenceValue = netz;
         so.ApplyModifiedPropertiesWithoutUndo();
         so = new SerializedObject(mm);
-        SerializedProperty l = so.FindProperty("itemsForPowerCut"); l.arraySize = 1; l.GetArrayElementAtIndex(0).intValue = (int)ItemType.Key;
+        SerializedProperty l = so.FindProperty("itemsForPowerCut"); ItemType[] noetig = { ItemType.Key, ItemType.Flashlight, ItemType.Battery }; l.arraySize = 3; for (int i = 0; i < 3; i++) l.GetArrayElementAtIndex(i).intValue = (int)noetig[i];
         so.ApplyModifiedPropertiesWithoutUndo();
 
         foreach (GameObject alt in s.GetRootGameObjects()) if (alt.name == "Rules") Object.DestroyImmediate(alt);

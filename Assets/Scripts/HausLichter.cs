@@ -106,7 +106,7 @@ public class HausLichter : MonoBehaviour
             naechsterCheck = Time.unscaledTime + 0.2f;
             Camera kamera = Camera.main;
             if (kamera == null && Camera.allCamerasCount > 0) kamera = Camera.allCameras[0];
-            if (kamera != null) Auswaehlen(kamera.transform.position);
+            if (kamera != null) Auswaehlen(blick ?? kamera.transform.position);
         }
 
         float schritt = blendzeit > 0f ? Time.deltaTime / blendzeit : 1f;
@@ -152,6 +152,8 @@ public class HausLichter : MonoBehaviour
         if (clip != null) ton.PlayOneShot(clip);
     }
 
+    /// <summary>Am Ueberwachungsbildschirm zaehlt der gezeigte Raum statt der eigenen Kamera.</summary>
+    [System.NonSerialized] public Vector3? blick;
     private Vector3 stoerOrt;
     private float stoerRadius, stoertBis;
 

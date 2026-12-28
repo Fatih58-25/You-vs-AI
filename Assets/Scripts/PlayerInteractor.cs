@@ -92,7 +92,7 @@ public class PlayerInteractor : NetworkBehaviour
                 if (InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.IsOpen)
             return;
 
-        if (!IsOwner || closestInteractable == null) return;
+        if (!IsOwner || closestInteractable == null || RulesUI.Watching) return;
         if (playerCamera == null) return;
 
         Vector3 worldPos = closestInteractable.GetIndicatorWorldPosition();

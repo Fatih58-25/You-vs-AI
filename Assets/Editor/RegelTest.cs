@@ -53,9 +53,13 @@ public static partial class AblaufTest
             Schreibe($"Aus der Kammer: Tuer laesst sich noch oeffnen {UnityEngine.Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(x => x.name == $"Kammer_{ich.chamber + 1:00}_Tuer").CanInteract(Ich.gameObject)}");
 
             // Ich hole meinen Schluessel, die Testspieler suchen selbst
-            WorldItem ding = UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).First(x => x.ItemData.itemType == ItemType.Key);
-            Ich.Teleport(ding.transform.position + Vector3.up, Quaternion.identity); yield return 0.4f; ding.Interact(Ich.gameObject); yield return 0.3f;
-            Ruf(InventoryManager.LocalInstance, "ConfirmPlaceItem", Array.FindIndex(InventoryManager.LocalInstance.Slots, x => x.IsEmpty)); yield return 0.3f; InventoryManager.LocalInstance.SetInventoryOpen(false);
+            foreach (ItemType art in new[] { ItemType.Key, ItemType.Flashlight, ItemType.Battery })
+            {
+                WorldItem ding = UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).First(x => x.ItemData.itemType == art);
+                Ich.Teleport(ding.transform.position + Vector3.up, Quaternion.identity); yield return 0.4f; ding.Interact(Ich.gameObject); yield return 0.3f;
+                Ruf(InventoryManager.LocalInstance, "ConfirmPlaceItem", Array.FindIndex(InventoryManager.LocalInstance.Slots, x => x.IsEmpty)); yield return 0.3f; InventoryManager.LocalInstance.SetInventoryOpen(false);
+                Schreibe($"{art} aufgehoben: bereit {MatchManager.Instance.PlayersReady}, Strom weg {MatchManager.Instance.PowerOut}"); if (art == ItemType.Flashlight) { yield return 0.3f; Bild("64_Ziele"); yield return 0.3f; }
+            }
             float t0 = Time.realtimeSinceStartup; ende = t0 + 260f; int gefunden = -1; float melden = 0f; int k = 0;
             while (!MatchManager.Instance.PowerOut && Time.realtimeSinceStartup < ende)
             {
@@ -137,7 +141,7 @@ public static partial class AblaufTest
         ende2 = Time.realtimeSinceStartup + 30f; while (R.TryGetLocal(out ich) && ich.task == Trick.None && Time.realtimeSinceStartup < ende2) yield return 0.2f;
         Schreibe($"Aufgabe: {ich.task} in {House.RoomName(ich.taskRoom)}, noch {ich.taskUntil - R.Now:F0}s"); Bild("70_Aufgabe"); yield return 0.4f;
         R.HelpServerRpc(); yield return 0.6f; R.TryGetLocal(out ich); Schreibe($"Geholfen: Luft {ich.oxygen:F0}"); Bild("71_Geholfen"); yield return 5.5f;
-        Vector3 ziel = ItemSpawner.Instance.RandomFloorPoint(ich.taskRoom); Ich.Teleport(ziel + Vector3.up * 1.05f, Quaternion.identity); yield return 0.5f; R.TrickServerRpc(ich.task, ich.taskRoom); yield return 0.4f; float luft = ich.oxygen; R.TryGetLocal(out ich); Schreibe($"Aufgabe erledigt: {ich.task == Trick.None}, Luft {luft:F0} -> {ich.oxygen:F0}");
+        Vector3 ziel = ItemSpawner.Instance.RandomFloorPoint(ich.taskRoom); Ich.Teleport(ziel + Vector3.up * 1.05f, Quaternion.identity); yield return 0.6f; Bild("70_Am_Ziel"); yield return 0.3f; R.TrickServerRpc(ich.task, ich.taskRoom); yield return 0.4f; float luft = ich.oxygen; R.TryGetLocal(out ich); Schreibe($"Aufgabe erledigt: {ich.task == Trick.None}, Luft {luft:F0} -> {ich.oxygen:F0}");
 
         // Jetzt der Richtige
         R.TryGet(R.HackedId, out GameRules.Seat ki); w = Waehle(ki.chamber, ""); while (w.MoveNext()) yield return w.Current;
@@ -163,6 +167,13 @@ public static partial class AblaufTest
     }
     private static float ende2, t1;
 
+    /// <summary>Echter Mausklick, Masse wie im Spiel (Hoehe 1024).</summary>
+    private static IEnumerator Klick(Vector2 p)
+    {
+        p *= Screen.height / 1024f;
+        foreach (EventType art in new[] { EventType.MouseMove, EventType.MouseDown, EventType.MouseUp }) { EditorGUIUtility.QueueGameViewInputEvent(new Event { type = art, button = 0, mousePosition = p }); yield return 0.12f; }
+    }
+
     private static IEnumerator Gehackt()
     {
         yield return 1f; R.TryGetLocal(out GameRules.Seat ich);
@@ -171,12 +182,21 @@ public static partial class AblaufTest
         House.Fixture schirm = UnityEngine.Object.FindObjectsByType<House.Fixture>(FindObjectsSortMode.None).First(x => x.kind == House.Fixture.Kind.Screens && x.chamber == ich.chamber);
         Schreibe($"Bildschirm benutzbar {schirm.CanInteract(Ich.gameObject)}"); schirm.Interact(Ich.gameObject); yield return 0.6f; Schreibe($"Schaut {RulesUI.Watching}"); Bild("81_Kamera0"); yield return 0.3f;
         RulesUI rui = UnityEngine.Object.FindFirstObjectByType<RulesUI>();
-        foreach (int r in new[] { 5, 9, 15, 21 }) { Ruf(rui, "LookInto", r); yield return 1.5f; Bild("81_Kamera" + r); Schreibe($"Kamera {r}: FPS {1f / Time.smoothDeltaTime:F0}"); yield return 0.3f; }
+        RulesUI.Watch(false); yield return 0.2f; RulesUI.Watch(true); RulesUI.Watch(false); Schreibe($"E im selben Moment nochmal: schaut noch {RulesUI.Watching}"); yield return 0.2f;
+        foreach (int r in new[] { 3, 9, 21 }) { Ruf(rui, "Select", r); yield return 3f; Bild("81_Wand" + r); Schreibe($"Kamerawand {r}: FPS {1f / Time.smoothDeltaTime:F0}, Maus {Cursor.lockState}"); yield return 0.4f; }
+        // Mit der Maus: Kamera waehlen (dritte in der oberen Reihe), nochmal = gross, dann Knopf 2
+        float b = 1024f * Screen.width / Screen.height, zelle = (b - 500f - 3 * 14f) / 4f;
+        foreach (Vector2 p in new[] { new Vector2(40f + 2.5f * zelle + 28f, 160f), new Vector2(40f + 2.5f * zelle + 28f, 160f) }) { IEnumerator kl = Klick(p); while (kl.MoveNext()) yield return kl.Current; Schreibe($"Klick auf Kamera: Raum {House.RoomName(Feld<int>(rui, "room"))}, gross {Feld<bool>(rui, "enlarged")}"); }
+        yield return 1f; Bild("81_Gross"); yield return 0.4f; { IEnumerator kl = Klick(new Vector2(400f, 400f)); while (kl.MoveNext()) yield return kl.Current; }
+        { IEnumerator kl = Klick(new Vector2(b - 230f, 264f + 68f + 29f)); while (kl.MoveNext()) yield return kl.Current; } Schreibe($"Klick auf Knopf 2: naechster Trick in {Feld<float>(rui, "trickReady") - Time.time:F1}s, Meldung '{Feld<string>(rui, "message")}'"); Bild("81_Knopf"); yield return 5.5f;
+        ende2 = Time.realtimeSinceStartup + 40f; while (R.TryGetLocal(out ich) && ich.task == Trick.None && Time.realtimeSinceStartup < ende2) yield return 0.2f;
+        { IEnumerator kl = Klick(new Vector2(b - 230f, 150f)); while (kl.MoveNext()) yield return kl.Current; } Schreibe($"Klick auf Aufgabe: Raum {House.RoomName(Feld<int>(rui, "room"))}, verlangt {ich.task} in {House.RoomName(ich.taskRoom)}"); yield return 1f; Bild("81_Aufgabe"); yield return 0.3f;
+        { IEnumerator kl = Klick(new Vector2(b - 230f, 264f + 68f * Array.IndexOf(GameRules.Tricks(Role.Hacked), ich.task) + 29f)); while (kl.MoveNext()) yield return kl.Current; } yield return 0.4f; R.TryGetLocal(out ich); Schreibe($"Markierten Knopf geklickt: Aufgabe erledigt {ich.task == Trick.None}"); yield return 5.5f;
         foreach (string s in new[] { "Lena wo bist du?", "wer ist die ki??", "hast du deinen schlüssel?", "kommt mal her" }) { ki.StartCoroutine((IEnumerator)Ruf(ki, "Answer", s)); yield return 0.2f; }
         // Der KI zusehen
         ItemSpawner orte = ItemSpawner.Instance;
-        for (int i = 0; i < 3; i++) { yield return 5f; int r = orte.RoomAt(ki.transform.position + Vector3.down); Schreibe($"KI bei {ki.transform.position:F1} {(r < 0 ? "-" : House.RoomName(r))}"); if (r >= 0) { Ruf(rui, "LookInto", r); yield return 0.3f; Bild("82_KI" + i); yield return 0.3f; } }
-        foreach (Trick t in GameRules.Tricks(Role.Hacked)) { R.TrickServerRpc(t, 9); Ruf(rui, "LookInto", 9); yield return 1f; if (t == Trick.Monster) Bild("83_Monster"); yield return 5.2f; Schreibe($"Trick {t} gemacht"); }
+        for (int i = 0; i < 3; i++) { yield return 5f; int r = orte.RoomAt(ki.transform.position + Vector3.down); Schreibe($"KI bei {ki.transform.position:F1} {(r < 0 ? "-" : House.RoomName(r))}"); if (r >= 0) { Ruf(rui, "Select", r); yield return 0.3f; Bild("82_KI" + i); yield return 0.3f; } }
+        foreach (Trick t in GameRules.Tricks(Role.Hacked)) { R.TrickServerRpc(t, 9); Ruf(rui, "Select", 9); yield return 1f; if (t == Trick.Monster) Bild("83_Monster"); yield return 5.2f; Schreibe($"Trick {t} gemacht"); }
         R.HelpServerRpc(); yield return 0.5f; R.TryGetLocal(out ich); Schreibe($"Geholfen: Luft {ich.oxygen:F0}"); Bild("84_Aufgaben"); yield return 0.4f;
         // Eine Aufgabe verpassen
         ende2 = Time.realtimeSinceStartup + 40f; while (R.TryGetLocal(out ich) && ich.task == Trick.None && Time.realtimeSinceStartup < ende2) yield return 0.2f;

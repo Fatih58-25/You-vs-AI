@@ -105,6 +105,7 @@ public class Bot : NetworkBehaviour
         WorldItem thing = null;
         if (!hasLamp.Value) thing = FindItem(ItemType.Flashlight);
         if (thing == null && !MatchManager.Instance.HasFound(Identity, ItemType.Key)) thing = FindItem(ItemType.Key);
+        if (thing == null && !MatchManager.Instance.HasFound(Identity, ItemType.Battery)) thing = FindItem(ItemType.Battery);
         if (thing == null)
         {
             yield return Wander();
