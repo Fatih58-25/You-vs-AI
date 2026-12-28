@@ -36,8 +36,8 @@ public class MatchManager : NetworkBehaviour
 
     [Header("Power Cut")]
     [Tooltip("Everyone has to find each of these once before the power goes out.")]
-    [SerializeField] private ItemType[] itemsForPowerCut = { ItemType.Flashlight, ItemType.Key, ItemType.Battery };
-    [Tooltip("Chat messages during the match, from all players together. 0 while testing, planned are 5.")]
+    [SerializeField] private ItemType[] itemsForPowerCut = { ItemType.Key };
+    [Tooltip("Chat messages during the match, from all players together.")]
     [SerializeField] [Min(0)] private int messagesForPowerCut = 0;
     [Tooltip("The lamps flicker this long before it is dark and the monsters break out.")]
     [SerializeField] private float flickerSeconds = 10f;
@@ -73,12 +73,18 @@ public class MatchManager : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    private readonly NetworkVariable<int> keysFound = new NetworkVariable<int>(0);
+
     public MatchState CurrentState => currentState.Value;
     /// <summary>The power has failed: first the lamps flicker, then it is dark.</summary>
     public bool PowerOut => powerOut.Value;
     /// <summary>The flickering is over: lamps off, monsters out of their cages, generator broken.</summary>
     public bool IsDark => powerOut.Value && Time.time - powerOutSince >= flickerSeconds;
     public float CountdownTimer => countdownTimer.Value;
+    /// <summary>Start chambers in the order of their numbers.</summary>
+    public Transform[] ChamberSpawns => mansionSpawnPoints;
+    /// <summary>Players who have found their key.</summary>
+    public int KeysFound => keysFound.Value;
     public MatchSettings Settings => settings;
 
     private float fadeAlpha = 0f;
@@ -191,9 +197,12 @@ public class MatchManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
-        // For testing: P switches the power off and on (host, only while developing)
-        if ((Application.isEditor || Debug.isDebugBuild) && Input.GetKeyDown(KeyCode.P) && !GameFlow.InputBlocked)
+        // For testing (host, only while developing): P switches the power off and on, someone else gets hacked. With O it is you
+        if (GameRules.Developing && !GameFlow.InputBlocked && (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.O)))
+        {
+            GameRules.Instance.TestHack(Input.GetKeyDown(KeyCode.O));
             SetPowerOut(!PowerOut);
+        }
 
         if (currentState.Value == MatchState.Countdown)
         {
@@ -214,9 +223,9 @@ public class MatchManager : NetworkBehaviour
         if (currentState.Value != MatchState.Lobby) return;
 
         int connectedCount = NetworkManager.Singleton.ConnectedClientsIds.Count;
-        if (connectedCount < settings.minPlayersToStart)
+        if (connectedCount < (GameRules.Developing ? settings.minPlayersToStart : GameRules.Instance.minPlayers))
         {
-            Debug.LogWarning($"[MatchManager] Not enough players to start. Need {settings.minPlayersToStart}, have {connectedCount}.");
+            Debug.LogWarning($"[MatchManager] Not enough players to start. Need more than {connectedCount}.");
             return;
         }
 
@@ -264,6 +273,8 @@ public class MatchManager : NetworkBehaviour
         if (items.Add(type) && System.Array.IndexOf(itemsForPowerCut, type) >= 0) CheckPowerCut();
     }
 
+    public bool HasFound(ulong clientId, ItemType type) => found.TryGetValue(clientId, out HashSet<ItemType> items) && items.Contains(type);
+
     public void ReportChatMessage()
     {
         if (!IsServer || currentState.Value != MatchState.Playing) return;
@@ -271,31 +282,57 @@ public class MatchManager : NetworkBehaviour
         CheckPowerCut();
     }
 
-    private void CheckPowerCut()
+    public void CheckPowerCut()
     {
-        if (powerCutDone) return;
+        GameRules rules = GameRules.Instance;
+        if (!IsServer || powerCutDone || rules.CurrentPhase != GameRules.Phase.Keys) return;
 
         bool everyone = true;
-        int alive = 0;
+        int alive = 0, keys = 0;
         string progress = $"[Power] chat {chatMessages}/{messagesForPowerCut}";
-        foreach (NetworkClient client in NetworkManager.Singleton.ConnectedClientsList)
+        for (int i = 0; i < rules.Count; i++)
         {
+            GameRules.Seat seat = rules.Get(i);
+            if (HasFound(seat.id, ItemType.Key)) keys++;
             // The dead cannot search any more, so nobody waits for them
-            if (client.PlayerObject == null || client.PlayerObject.GetComponent<PlayerStats>().IsDead) continue;
+            if (!seat.alive) continue;
             alive++;
-            found.TryGetValue(client.ClientId, out HashSet<ItemType> items);
             string missing = "";
             foreach (ItemType type in itemsForPowerCut)
-                if (items == null || !items.Contains(type)) missing += " " + type;
+                if (!HasFound(seat.id, type)) missing += " " + type;
             everyone &= missing == "";
-            string playerName = LobbyManager.Instance.TryGet(client.ClientId, out LobbyManager.Player player) ? player.name.ToString() : client.ClientId.ToString();
-            progress += $" | {playerName}: {(missing == "" ? "has everything" : "needs" + missing)}";
+            progress += $" | {GameRules.NameOf(seat.id)}: {(missing == "" ? "has everything" : "needs" + missing)}";
         }
+        keysFound.Value = keys;
         Debug.Log(progress);
 
         if (!everyone || alive == 0 || chatMessages < messagesForPowerCut) return;
         powerCutDone = true;
         SetPowerOut(true);
+    }
+
+    /// <summary>Server only: puts a player somewhere else, the bag stays as it is.</summary>
+    public void MovePlayer(ulong clientId, Vector3 position, Quaternion rotation)
+    {
+        MovePlayerClientRpc(position, rotation, new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new[] { clientId } } });
+    }
+
+    [ClientRpc]
+    private void MovePlayerClientRpc(Vector3 position, Quaternion rotation, ClientRpcParams rpc = default)
+    {
+        fadeAlpha = 1f;
+        StopCoroutine(nameof(FadeCoroutine));
+        StartCoroutine(FadeCoroutine(false, 1.5f));
+        FPSController.LocalInstance.Teleport(position, rotation);
+    }
+
+    /// <summary>Server only: show the result for a while, then everyone meets in the lobby again.</summary>
+    public void EndMatch(float seconds) => StartCoroutine(EndSequence(seconds));
+
+    private IEnumerator EndSequence(float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (currentState.Value == MatchState.Playing) ReturnAllToLobby();
     }
 
     // --- Server Transition Sequences ---
@@ -306,34 +343,22 @@ public class MatchManager : NetworkBehaviour
         powerCutDone = false;
         chatMessages = 0;
         found.Clear();
+        keysFound.Value = 0;
         currentState.Value = MatchState.Playing;
 
         // 1. Fade all players to black
         TriggerFadeClientRpc(true, settings.fadeDuration);
         yield return new WaitForSeconds(settings.fadeDuration);
 
-        // 2. Shuffle mansion spawn points so every player gets a unique room
-        List<Transform> availableSpawns = new List<Transform>();
-        if (mansionSpawnPoints != null && mansionSpawnPoints.Length > 0)
-        {
-            availableSpawns.AddRange(mansionSpawnPoints);
-            ShuffleList(availableSpawns);
-        }
-
-        IReadOnlyList<ulong> clientIds = NetworkManager.Singleton.ConnectedClientsIds;
-        for (int i = 0; i < clientIds.Count; i++)
-        {
-            if (availableSpawns.Count == 0) break;
-
-            Transform targetSpawn = availableSpawns[i % availableSpawns.Count];
-            SendTeleportToClient(clientIds[i], targetSpawn.position, targetSpawn.rotation);
-        }
+        // 2. Everyone gets an own chamber
+        List<ulong> ids = GameRules.Instance.Setup(mansionSpawnPoints);
+        foreach (ulong id in ids)
+            if (id < GameRules.FirstBotId && GameRules.Instance.TryGet(id, out GameRules.Seat seat))
+                SendTeleportToClient(id, mansionSpawnPoints[seat.chamber].position, mansionSpawnPoints[seat.chamber].rotation);
 
         // Fresh match: all doors closed, items spread randomly through the house
         if (DoorManager.Instance != null) DoorManager.Instance.CloseAll();
-        if (ItemSpawner.Instance != null) ItemSpawner.Instance.SpawnForMatch(clientIds.Count);
-
-        // Hook for future mechanics: pick the AI-controlled player & distribute tasks here.
+        if (ItemSpawner.Instance != null) ItemSpawner.Instance.SpawnForMatch(ids.Count);
 
         // 3. Hold black screen briefly so teleportation is completely hidden
         yield return new WaitForSeconds(settings.blackHoldDuration);
@@ -347,6 +372,7 @@ public class MatchManager : NetworkBehaviour
         TriggerFadeClientRpc(true, settings.fadeDuration);
         yield return new WaitForSeconds(settings.fadeDuration);
 
+        GameRules.Instance.Clear();
         lobbySpawnIndex = 0;
         IReadOnlyList<ulong> clientIds = NetworkManager.Singleton.ConnectedClientsIds;
         for (int i = 0; i < clientIds.Count; i++)
@@ -413,15 +439,6 @@ public class MatchManager : NetworkBehaviour
         }
 
         fadeAlpha = endAlpha;
-    }
-
-    private void ShuffleList<T>(List<T> list)
-    {
-        for (int i = list.Count - 1; i > 0; i--)
-        {
-            int j = Random.Range(0, i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
     }
 
     // --- Fade Overlay (buttons and countdown are in LobbyUI and PauseMenuUI) ---

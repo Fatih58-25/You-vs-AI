@@ -24,7 +24,13 @@ public static partial class CharaktereEinbauen
     [Serializable] private class Liste { public Stoff[] materials; }
 
     private static string[] Figuren => Directory.GetFiles(Ordner, "*.fbx").Select(p => p.Replace('\\', '/')).OrderBy(p => p).ToArray();
-    private static AnimationClip Clip(string name) => AssetDatabase.LoadAllAssetsAtPath($"{Anim}Ch07_nonPBR@{name}.fbx").OfType<AnimationClip>().First(c => !c.name.StartsWith("__"));
+    private static AnimationClip Clip(string name)
+    {
+        // "Name|2" ist der zweite Teil derselben Datei
+        string[] t = name.Split('|');
+        AnimationClip[] alle = AssetDatabase.LoadAllAssetsAtPath($"{Anim}Ch07_nonPBR@{t[0]}.fbx").OfType<AnimationClip>().Where(c => !c.name.StartsWith("__")).ToArray();
+        return t.Length == 1 ? alle.FirstOrDefault(c => c.name == t[0]) ?? alle[0] : alle.First(c => c.name == t[0] + " " + t[1]);
+    }
 
     [MenuItem("Tools/Game/Charaktere 1 importieren")]
     private static void Importieren()
@@ -108,22 +114,28 @@ public static partial class CharaktereEinbauen
             imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             imp.materialImportMode = ModelImporterMaterialImportMode.None;
             imp.SaveAndReimport();
-            // Nur der Teil, in dem die Figur auf der Stelle tanzt (Sekunden)
-            (float von, float bis) = name switch { "Belly Dance" => (9f, 14.5f), "Locking Hip Hop Dance" => (0f, 10.9f), "Thriller Part 2" => (5.2f, 11.2f), _ => (0f, 0f) };
+            // Nur die Teile, in denen die Figur auf der Stelle tanzt (Sekunden). Zwei Teile ergeben zwei Taenze
+            (float von, float bis)[] teile = name switch
+            {
+                "Belly Dance" => new[] { (9f, 14.5f) }, "Locking Hip Hop Dance" => new[] { (0f, 5.2f), (5.2f, 10.9f) },
+                "Snake Hip Hop Dance" => new[] { (0f, 7.6f), (7.6f, 15.2f) }, "Thriller Part 2" => new[] { (5.2f, 11.2f) }, _ => new[] { (0f, 0f) }
+            };
             bool tanz = name.Contains("Dance") || name.StartsWith("Thriller");
             bool laeuft = name.Contains("Walk") || name == "Running";
-            var clips = imp.defaultClipAnimations;
-            foreach (var c in clips)
+            var clips = new List<ModelImporterClipAnimation>();
+            for (int nr = 0; nr < teile.Length; nr++)
             {
-                c.name = name;
+                ModelImporterClipAnimation c = imp.defaultClipAnimations[0];
+                c.name = nr == 0 ? name : name + " " + (nr + 1);
                 c.loopTime = name != "Dying Backwards";
                 c.lockRootRotation = true; c.keepOriginalOrientation = true;
                 c.lockRootHeightY = true; c.keepOriginalPositionY = true;
                 c.lockRootPositionXZ = !laeuft; c.keepOriginalPositionXZ = !tanz;
                 c.loopPose = tanz;
-                if (bis > 0f) { c.firstFrame = von * 30f; c.lastFrame = bis * 30f; }
+                if (teile[nr].bis > 0f) { c.firstFrame = teile[nr].von * 30f; c.lastFrame = teile[nr].bis * 30f; }
+                clips.Add(c);
             }
-            imp.clipAnimations = clips;
+            imp.clipAnimations = clips.ToArray();
             imp.SaveAndReimport();
             AnimationClip clip = Clip(name);
             Schreibe($"{name}: {clip.length:F2}s, human {clip.isHumanMotion}, Tempo {clip.averageSpeed}");

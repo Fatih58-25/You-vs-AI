@@ -42,10 +42,22 @@ public class Door : MonoBehaviour, IInteractable
         leafColliders = new Collider[leaves.Length];
         for (int i = 0; i < leaves.Length; i++) leafColliders[i] = leaves[i].GetComponent<Collider>();
 
+        if (leaves.Length > 0)
+        {
+            Bounds all = leaves[0].GetComponent<Renderer>().bounds;
+            foreach (Transform leaf in leaves) all.Encapsulate(leaf.GetComponent<Renderer>().bounds);
+            Middle = all.center;
+            if (leaves[0].name.StartsWith("Kammer_")) Chamber = int.Parse(leaves[0].name.Substring(7, 2)) - 1;
+        }
+
         center = leaves.Length > 0 ? leaves[0].TransformPoint(handleLocal) : transform.position;
     }
 
     public Vector3 Center => center;
+    /// <summary>Middle of the closed door.</summary>
+    public Vector3 Middle { get; private set; }
+    /// <summary>Number of the start chamber behind this door, -1 for all other doors.</summary>
+    public int Chamber { get; private set; } = -1;
 
     public Vector3 GetIndicatorWorldPosition()
     {
@@ -56,6 +68,13 @@ public class Door : MonoBehaviour, IInteractable
     {
         if (locked || IsMoving) return false;
         if (DoorManager.Instance == null || !DoorManager.Instance.IsSpawned) return false;
+
+        GameRules rules = GameRules.Instance;
+        if (Chamber >= 0 && rules != null && rules.TryGetLocal(out GameRules.Seat me))
+        {
+            // Prisoners stay inside. For the escape everyone can get back into the own chamber
+            if (me.role == GameRules.Role.Hacked || rules.CurrentPhase == GameRules.Phase.Escape) return me.chamber == Chamber && rules.CurrentPhase == GameRules.Phase.Escape && !IsOpen;
+        }
 
         if (openFromInsideOnly)
         {
@@ -68,6 +87,7 @@ public class Door : MonoBehaviour, IInteractable
     public void Interact(GameObject interactor)
     {
         if (!CanInteract(interactor)) return;
+        RulesUI.Learned(3);
         DoorManager.Instance.RequestToggle(index);
     }
 

@@ -56,6 +56,10 @@ public class LobbyUI : MonoBehaviour
     [SerializeField] private GameObject wheel;
     [SerializeField] private RectTransform wheelCenter;
     [SerializeField] private Image[] wheelSegments = new Image[0];
+    [SerializeField] private Image[] wheelIcons = new Image[0];
+    [SerializeField] private Text[] wheelNames = new Text[0];
+    [SerializeField] private Sprite[] danceIcons = new Sprite[0];
+    [SerializeField] private Sprite[] voiceIcons = new Sprite[0];
 
     [Header("Colors")]
     [SerializeField] private Color freeColor = Color.white;
@@ -78,6 +82,9 @@ public class LobbyUI : MonoBehaviour
     private float chatVisibleUntil;
     private float copiedUntil;
     private float wheelOpenedAt;
+    private bool voiceWheel;
+    private static readonly string[] DanceNames = { "belly dance", "locking", "drop", "snake", "wave", "thriller" };
+    private static readonly string[] VoiceNames = { "hey!", "laugh", "scream", "whistle", "cough", "help" };
 
     void Awake()
     {
@@ -163,8 +170,8 @@ public class LobbyUI : MonoBehaviour
     private void UpdateHints()
     {
         // The bag has its own hints in the same corner
-        hintText.enabled = !BagOpen && !PauseMenuUI.IsOpen;
-        string common = $"[{Keys.Label(GameKey.Chat)}] chat   [{Keys.Label(GameKey.Dance)}] dance moves   [esc] menu";
+        hintText.enabled = !BagOpen && !PauseMenuUI.IsOpen && !RulesUI.Watching;
+        string common = $"[{Keys.Label(GameKey.Chat)}] chat   [{Keys.Label(GameKey.Voice)}] sounds   [{Keys.Label(GameKey.Dance)}] dance moves   [esc] menu";
         hintText.text = IsVisible
             ? $"[right mouse] look   [{Keys.Label(GameKey.View)}] camera   {common}"
             : $"[{Keys.Label(GameKey.Bag)}] bag   [{Keys.Label(GameKey.Flashlight)}] flashlight   {common}";
@@ -212,7 +219,8 @@ public class LobbyUI : MonoBehaviour
         buttonColor.a = readyButton.interactable ? 1f : 0.35f;
         readyText.color = buttonColor;
         readyFrame.color = buttonColor;
-        infoText.text = ready ? "ready..." : "choose your character...";
+        int needed = GameRules.Developing || GameRules.Instance == null ? 1 : GameRules.Instance.minPlayers;
+        infoText.text = lobby.Count < needed ? $"waiting for {needed} players..." : ready ? "ready..." : "choose your character...";
     }
 
     private void UpdateTexts()
@@ -314,6 +322,7 @@ public class LobbyUI : MonoBehaviour
 
     private void SendChat()
     {
+        RulesUI.Learned(1);
         lobby.SendChat(chatInput.text);
         chatInput.text = "";
         chatInput.ActivateInputField();
@@ -351,21 +360,30 @@ public class LobbyUI : MonoBehaviour
         chatScroll.verticalNormalizedPosition = 0f;
     }
 
-    // --- Dance wheel ---
+    // --- Wheel for dances and sounds ---
 
-    /// <summary>Tap the key: wheel stays open, click a dance. Hold it: release over a dance.</summary>
+    private GameKey WheelKey => voiceWheel ? GameKey.Voice : GameKey.Dance;
+
+    /// <summary>Tap the key: wheel stays open, click a segment. Hold it: release over a segment.</summary>
     private void UpdateWheel()
     {
         if (!wheel.activeSelf)
         {
-            if (!Keys.Down(GameKey.Dance) || typing || PauseMenuUI.IsOpen || BagOpen) return;
+            if (!Keys.Down(GameKey.Dance) && !Keys.Down(GameKey.Voice)) return;
+            if (typing || PauseMenuUI.IsOpen || BagOpen || RulesUI.Watching) return;
+            voiceWheel = Keys.Down(GameKey.Voice);
+            for (int i = 0; i < wheelIcons.Length; i++)
+            {
+                wheelIcons[i].sprite = (voiceWheel ? voiceIcons : danceIcons)[i];
+                wheelNames[i].text = (voiceWheel ? VoiceNames : DanceNames)[i];
+            }
             wheel.SetActive(true);
             FPSController.LocalInstance.SetCursorLocked(false);
             wheelOpenedAt = Time.unscaledTime;
             return;
         }
 
-        int hovered = HoveredDance(out bool center);
+        int hovered = HoveredSegment(out bool center);
         for (int i = 0; i < wheelSegments.Length; i++)
         {
             Color color = wheelSegments[i].color;
@@ -373,7 +391,7 @@ public class LobbyUI : MonoBehaviour
             wheelSegments[i].color = color;
         }
 
-        bool heldAndReleased = Keys.Up(GameKey.Dance) && Time.unscaledTime - wheelOpenedAt > 0.3f;
+        bool heldAndReleased = Keys.Up(WheelKey) && Time.unscaledTime - wheelOpenedAt > 0.3f;
         bool clicked = Input.GetMouseButtonDown(0);
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -382,10 +400,14 @@ public class LobbyUI : MonoBehaviour
         }
         else if (hovered >= 0 && (clicked || heldAndReleased))
         {
-            if (PlayerCharacter.Local != null) PlayerCharacter.Local.Dance(hovered);
+            if (PlayerCharacter.Local != null)
+            {
+                if (voiceWheel) PlayerCharacter.Local.Voice(hovered);
+                else PlayerCharacter.Local.Dance(hovered);
+            }
             CloseWheel();
         }
-        else if ((clicked && center) || heldAndReleased || Keys.Down(GameKey.Dance))
+        else if ((clicked && center) || heldAndReleased || Keys.Down(WheelKey))
         {
             CloseWheel();
         }
@@ -399,14 +421,15 @@ public class LobbyUI : MonoBehaviour
         if (!IsVisible && FPSController.LocalInstance != null && !PauseMenuUI.IsOpen) FPSController.LocalInstance.SetCursorLocked(true);
     }
 
-    /// <summary>0 = top, 1 = right, 2 = bottom, 3 = left, -1 = none.</summary>
-    private int HoveredDance(out bool center)
+    /// <summary>Clockwise from the top, -1 = none.</summary>
+    private int HoveredSegment(out bool center)
     {
         RectTransformUtility.ScreenPointToLocalPointInRectangle(wheelCenter, Input.mousePosition, null, out Vector2 point);
         float radius = point.magnitude;
         center = radius < 100f;
         if (center || radius > 300f) return -1;
-        float angle = Mathf.Repeat(Mathf.Atan2(point.x, point.y) * Mathf.Rad2Deg + 45f, 360f);
-        return Mathf.Min(3, (int)(angle / 90f));
+        float each = 360f / wheelSegments.Length;
+        float angle = Mathf.Repeat(Mathf.Atan2(point.x, point.y) * Mathf.Rad2Deg + each * 0.5f, 360f);
+        return Mathf.Min(wheelSegments.Length - 1, (int)(angle / each));
     }
 }

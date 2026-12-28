@@ -8,6 +8,7 @@ using UnityEngine.Rendering;
 /// Every client works that out for itself from movement, health and flashlight, so hardly anything goes over the network.
 /// For the own player it also places the camera: at the eyes of the body.
 /// Only in the lobby it can also be behind it (key View, or while dancing).
+/// Bots use the same body, and holograms are the same characters made of blue light.
 /// </summary>
 [DefaultExecutionOrder(-50)]
 public class PlayerCharacter : NetworkBehaviour
@@ -16,6 +17,9 @@ public class PlayerCharacter : NetworkBehaviour
 
     [SerializeField] private Renderer placeholder;
     [SerializeField] private Camera view;
+    [Tooltip("Only for bots, players have a FlashlightController.")]
+    [SerializeField] private Transform botLampModel;
+    [SerializeField] private Light botLampLight;
 
     [Header("Animation")]
     [Tooltip("Metres per second at which the steps of the animation fit the floor.")]
@@ -28,6 +32,10 @@ public class PlayerCharacter : NetworkBehaviour
     [SerializeField] private float blendSeconds = 0.2f;
     [Tooltip("A dance lasts at least this long.")]
     [SerializeField] private float danceSeconds = 10f;
+
+    [Header("Hologram And Sounds")]
+    [SerializeField] private Shader hologramShader;
+    [SerializeField] private float voiceDistance = 20f;
 
     [Tooltip("Size of the flashlight in the hand.")]
     [SerializeField] private float flashlightInHandScale = 0.65f;
@@ -51,6 +59,15 @@ public class PlayerCharacter : NetworkBehaviour
     private FPSController controller;
     private PlayerStats stats;
     private FlashlightController flashlight;
+    private Bot bot;
+    private AudioSource voice;
+    private float nextVoice;
+
+    private bool hologram;
+    private Light glow;
+    private float flareUntil;
+    private GameObject lyingBody;
+    private readonly Dictionary<Renderer, Material[]> normalLook = new Dictionary<Renderer, Material[]>();
     private Transform flashlightModel, flashlightLight;
 
     private int shown = -1;
@@ -77,7 +94,8 @@ public class PlayerCharacter : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        if (IsOwner)
+        bot = GetComponent<Bot>();
+        if (IsMine)
         {
             Local = this;
             view.nearClipPlane = 0.05f; // the own body is close to the eyes
@@ -85,8 +103,15 @@ public class PlayerCharacter : NetworkBehaviour
         controller = GetComponent<FPSController>();
         stats = GetComponent<PlayerStats>();
         flashlight = GetComponent<FlashlightController>();
-        flashlightModel = flashlight.Model;
-        flashlightLight = flashlight.LightTransform;
+        flashlightModel = flashlight != null ? flashlight.Model : botLampModel;
+        flashlightLight = flashlight != null ? flashlight.LightTransform : botLampLight.transform;
+        voice = gameObject.AddComponent<AudioSource>();
+        voice.playOnAwake = false;
+        voice.spatialBlend = 1f;
+        voice.rolloffMode = AudioRolloffMode.Linear;
+        voice.minDistance = 2f;
+        voice.maxDistance = voiceDistance;
+        voice.dopplerLevel = 0f;
         lampScale = flashlightModel.localScale * flashlightInHandScale;
         lamp = MeasureLamp();
         lastPosition = transform.position;
@@ -94,28 +119,143 @@ public class PlayerCharacter : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        if (lyingBody != null) Destroy(lyingBody);
         if (Local == this) Local = null;
     }
 
-    // --- Dancing ---
+    // --- Who is this? ---
 
-    /// <summary>0 = top of the wheel, 1 = right, 2 = bottom, 3 = left.</summary>
+    /// <summary>The body of the person at this computer. Bots belong to the host, but nobody sits in them.</summary>
+    private bool IsMine => IsOwner && bot == null;
+    /// <summary>The player shown by this body. For the AI that is the player it pretends to be.</summary>
+    public ulong Identity => bot != null ? bot.Identity : OwnerClientId;
+    public bool IsCrouching => bot != null ? bot.IsCrouching : crouching.Value;
+    private bool HasLamp => !hologram && (bot != null ? bot.HasLamp : flashlight.HasFlashlightNetwork.Value);
+    private bool LampOn => bot != null ? bot.LampOn : flashlight.IsOn;
+    private bool IsDead => stats != null && stats.IsDead;
+    /// <summary>Crouching without light: monsters lose sight of somebody like that.</summary>
+    public bool IsHiding => IsCrouching && !LampOn;
+
+    // --- Dancing and sounds ---
+
+    /// <summary>Clockwise from the top of the wheel.</summary>
     public void Dance(int index)
     {
-        if (IsOwner && !stats.IsDead) DanceServerRpc(index);
+        if (!IsMine || IsDead) return;
+        RulesUI.Learned(4);
+        DanceServerRpc(index);
     }
 
     [ServerRpc]
-    private void DanceServerRpc(int index) => DanceClientRpc(index);
+    private void DanceServerRpc(int index)
+    {
+        if (GameRules.Instance != null) GameRules.Instance.HabitsOf(Identity).dances.Add(index);
+        DanceClientRpc(index);
+    }
+
+    /// <summary>Server only, for bots.</summary>
+    public void PlayDance(int index) => DanceClientRpc(index);
 
     [ClientRpc]
     private void DanceClientRpc(int index)
     {
-        if (animator == null || index < 0 || index > 3) return;
+        if (animator == null || index < 0 || index > 5) return;
         dance = index;
         danceStart = transform.position;
         danceEnds = float.MaxValue; // set as soon as the length is known
         danceFromBehind = true;
+    }
+
+    public void Voice(int index)
+    {
+        if (!IsMine || IsDead || Time.time < nextVoice) return;
+        nextVoice = Time.time + 1f;
+        RulesUI.Learned(0);
+        VoiceServerRpc(index);
+    }
+
+    [ServerRpc]
+    private void VoiceServerRpc(int index)
+    {
+        if (GameRules.Instance != null) GameRules.Instance.HabitsOf(Identity).voices.Add(index);
+        VoiceClientRpc(index);
+    }
+
+    /// <summary>Server only, for bots.</summary>
+    public void PlayVoice(int index) => VoiceClientRpc(index);
+
+    [ClientRpc]
+    private void VoiceClientRpc(int index)
+    {
+        if (shown < 0) return;
+        AudioClip[] sounds = LobbyManager.Instance.characters[shown].voices;
+        if (index < 0 || index >= sounds.Length || sounds[index] == null) return;
+        voice.pitch = hologram ? 0.75f : 1f;
+        voice.PlayOneShot(sounds[index]);
+    }
+
+    // --- Hologram ---
+
+    /// <summary>A sign for the others: the hologram lights up brightly for a while.</summary>
+    public void Flare() => flareUntil = Time.time + 8f;
+
+    private void UpdateHologram()
+    {
+        GameRules rules = GameRules.Instance;
+        GameRules.Seat seat = default;
+        bool now = rules != null && rules.TryGet(Identity, out seat) && seat.role == GameRules.Role.Hologram && seat.alive;
+        if (now != hologram)
+        {
+            hologram = now;
+            foreach (Renderer r in renderers)
+            {
+                if (r == null) continue;
+                if (!now)
+                {
+                    if (normalLook.TryGetValue(r, out Material[] before)) r.sharedMaterials = before;
+                    continue;
+                }
+                normalLook[r] = r.sharedMaterials;
+                var blue = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < blue.Length; i++) blue[i] = new Material(hologramShader) { mainTexture = r.sharedMaterials[i].mainTexture };
+                r.sharedMaterials = blue;
+            }
+            if (!now) normalLook.Clear();
+            ShowLyingBody(now && bot == null, seat.chamber);
+
+            if (glow == null)
+            {
+                glow = new GameObject("Glow").AddComponent<Light>();
+                glow.transform.SetParent(transform, false);
+                glow.transform.localPosition = Vector3.up * 0.3f;
+                glow.color = new Color(0.3f, 0.6f, 1f);
+            }
+            glow.enabled = now;
+        }
+        if (!hologram) return;
+
+        flashlightModel.gameObject.SetActive(false);
+        flashlightLight.GetComponent<Light>().enabled = false;
+        bool flare = Time.time < flareUntil;
+        float flicker = Mathf.PerlinNoise(Time.time * 9f, OwnerClientId);
+        glow.range = flare ? 9f : 3.5f;
+        glow.intensity = (flare ? 3f : 0.9f) * Mathf.Lerp(0.6f, 1.1f, flicker);
+        foreach (Renderer r in renderers)
+            foreach (Material m in r.sharedMaterials)
+            {
+                m.SetFloat("_Strength", flare ? 2.4f : IsMine ? 0.7f : 1f);
+                m.SetFloat("_Glitch", IsMine ? 0.1f : 0.6f);
+            }
+    }
+
+    /// <summary>The real body stays on the floor of the chamber.</summary>
+    private void ShowLyingBody(bool show, int chamber)
+    {
+        if (lyingBody != null) Destroy(lyingBody);
+        if (!show || shown < 0) return;
+        Vector3 floor = GameRules.Instance.ChamberSpawn(chamber) + Vector3.down;
+        lyingBody = Instantiate(LobbyManager.Instance.characters[shown].model, floor, Quaternion.Euler(0f, chamber < 4 ? 90f : -90f, 0f));
+        lyingBody.GetComponent<Animator>().Play("Die", 0, 1f);
     }
 
     // --- Every frame ---
@@ -130,7 +270,7 @@ public class PlayerCharacter : NetworkBehaviour
         }
 
         bool bagOpen = InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.IsOpen;
-        if (!IsOwner || InMatch || GameFlow.MenuOpen || bagOpen || !Keys.Down(GameKey.View)) return;
+        if (!IsMine || InMatch || GameFlow.MenuOpen || bagOpen || !Keys.Down(GameKey.View)) return;
         if (dance >= 0) danceFromBehind = !danceFromBehind;
         else thirdPerson = !thirdPerson;
     }
@@ -138,17 +278,23 @@ public class PlayerCharacter : NetworkBehaviour
     void LateUpdate()
     {
         if (!IsSpawned) return;
-        if (IsOwner && crouching.Value != controller.IsCrouching) crouching.Value = controller.IsCrouching;
-        if (IsOwner && Mathf.Abs(pitch.Value - controller.Pitch) > 1.5f) pitch.Value = controller.Pitch;
+        if (IsMine && crouching.Value != controller.IsCrouching) crouching.Value = controller.IsCrouching;
+        if (IsMine && Mathf.Abs(pitch.Value - controller.Pitch) > 1.5f) pitch.Value = controller.Pitch;
 
         ShowPickedModel();
         if (animator == null) return;
 
+        if (bot != null)
+        {
+            if (flashlightModel.gameObject.activeSelf != HasLamp) flashlightModel.gameObject.SetActive(HasLamp);
+            botLampLight.enabled = HasLamp && LampOn;
+        }
+        UpdateHologram();
         MeasureVelocity();
         UpdateDance();
         Animate();
 
-        if (IsOwner) PlaceCamera();
+        if (IsMine) PlaceCamera();
         HoldFlashlight();
     }
 
@@ -157,7 +303,7 @@ public class PlayerCharacter : NetworkBehaviour
     private void ShowPickedModel()
     {
         LobbyManager lobby = LobbyManager.Instance;
-        if (lobby == null || !lobby.TryGet(OwnerClientId, out LobbyManager.Player player)) return;
+        if (lobby == null || !lobby.TryGet(Identity, out LobbyManager.Player player)) return;
         if (player.character == shown || player.character < 0 || player.character >= lobby.characters.Length) return;
         GameObject prefab = lobby.characters[player.character].model;
         if (prefab == null) return;
@@ -172,11 +318,13 @@ public class PlayerCharacter : NetworkBehaviour
         for (int i = 0; i < fingers.Length; i++) fingers[i] = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal + i);
         eyeHeight = transform.InverseTransformPoint(EyePoint).y;
         // The camera follows the head, so the body has to move even when it is out of sight
-        if (IsOwner) animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        if (IsMine) animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         body.GetComponentsInChildren(true, renderers);
         state = null;
         dance = -1;
-        placeholder.enabled = false;
+        hologram = false;
+        normalLook.Clear();
+        if (placeholder != null) placeholder.enabled = false;
     }
 
     private void MeasureVelocity()
@@ -196,22 +344,22 @@ public class PlayerCharacter : NetworkBehaviour
         // Short moves are repeated until it is a proper dance
         if (danceEnds == float.MaxValue && info.IsName("Dance" + dance)) danceEnds = Time.time + info.length * Mathf.Ceil(danceSeconds / info.length);
         // Walking away, crouching or the end of the song stops the dance
-        if ((transform.position - danceStart).sqrMagnitude > 0.1f || crouching.Value || stats.IsDead || Time.time > danceEnds) dance = -1;
+        if ((transform.position - danceStart).sqrMagnitude > 0.1f || IsCrouching || IsDead || Time.time > danceEnds) dance = -1;
     }
 
     private void Animate()
     {
         float speed = velocity.magnitude;
         bool moving = speed > 0.4f;
-        bool hasFlashlight = flashlight.HasFlashlightNetwork.Value;
+        bool hasFlashlight = HasLamp;
 
         string next;
         float pace = 0f;
-        if (stats.IsDead) next = "Die";
+        if (IsDead) next = "Die";
         else if (dance >= 0) next = "Dance" + dance;
-        else if (crouching.Value) (next, pace) = moving ? ("Sneak", sneakPace) : ("SneakIdle", 0f);
+        else if (IsCrouching) (next, pace) = moving ? ("Sneak", sneakPace) : ("SneakIdle", 0f);
         else if (!moving) next = "Idle";
-        else if (stats.IsInDanger) (next, pace) = ("Injured", injuredPace);
+        else if (stats != null && stats.IsInDanger) (next, pace) = ("Injured", injuredPace);
         else if (speed > runFrom) (next, pace) = ("Run", runPace);
         else (next, pace) = ("Walk", walkPace);
 
@@ -239,7 +387,7 @@ public class PlayerCharacter : NetworkBehaviour
         }
 
         // The right arm holds the flashlight (taken from "Texting And Walking"), whatever the legs do
-        float holding = hasFlashlight && dance < 0 && !stats.IsDead ? 1f : 0f;
+        float holding = hasFlashlight && dance < 0 && !IsDead ? 1f : 0f;
         animator.SetLayerWeight(FlashlightLayer, Mathf.MoveTowards(animator.GetLayerWeight(FlashlightLayer), holding, Time.deltaTime * 5f));
     }
 
@@ -323,7 +471,7 @@ public class PlayerCharacter : NetworkBehaviour
         // From the little finger to the index finger, that is where the flashlight points
         Vector3 across = (fingers[0].position - fingers[9].position).normalized;
         // The hand goes along as far as a wrist can, the light all the way
-        lampPitch = IsOwner ? controller.Pitch : Mathf.Lerp(lampPitch, pitch.Value, Time.deltaTime * 12f);
+        lampPitch = IsMine ? controller.Pitch : Mathf.Lerp(lampPitch, pitch.Value, Time.deltaTime * 12f);
         Vector3 ahead = transform.rotation * Quaternion.Euler(Mathf.Clamp(lampPitch, -40f, 40f), 0f, 0f) * Vector3.forward;
         hand.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(across, ahead), grip) * hand.rotation;
 

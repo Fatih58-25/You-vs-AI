@@ -792,6 +792,8 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   placeholder: {fileID: 742785026320793428}
   view: {fileID: 7340430404105825}
+  botLampModel: {fileID: 0}
+  botLampLight: {fileID: 0}
   walkPace: 1.6785587
   runPace: 4.419848
   injuredPace: 1.6186354
@@ -799,6 +801,8 @@ MonoBehaviour:
   runFrom: 4.5
   blendSeconds: 0.2
   danceSeconds: 10
+  hologramShader: {fileID: 4800000, guid: ed8044f37244bcf4f8049d945f4074ab, type: 3}
+  voiceDistance: 20
   flashlightInHandScale: 0.6
   eyes: {x: 0, y: 0.09, z: 0.1}
   thirdPersonDistance: 2.4

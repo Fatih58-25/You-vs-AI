@@ -28,7 +28,7 @@ public class WorldItem : NetworkBehaviour, IInteractable
 
     public bool CanInteract(GameObject interactor)
     {
-        return !isCollected && itemData != null && IsSpawned;
+        return !isCollected && itemData != null && IsSpawned && GameRules.LocalIsFree;
     }
 
     public void Interact(GameObject interactor)

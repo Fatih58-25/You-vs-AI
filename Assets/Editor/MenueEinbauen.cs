@@ -70,7 +70,7 @@ public static class MenueEinbauen
 
     private static void BilderEinstellen()
     {
-        foreach (string pfad in Directory.GetFiles(Bilder, "*.png").Select(p => p.Replace('\\', '/')))
+        foreach (string pfad in Directory.GetFiles(Bilder, "*.png").Concat(Directory.GetFiles(Bilder + "Wheel", "*.png")).Select(p => p.Replace('\\', '/')))
         {
             var imp = (TextureImporter)AssetImporter.GetAtPath(pfad);
             if (imp.textureType == TextureImporterType.Sprite && imp.mipmapEnabled) continue;
@@ -339,14 +339,14 @@ public static class MenueEinbauen
 
         // Tasten, zwei Spalten in der Reihenfolge von GameKey
         RectTransform tasten = Innen(Kasten("KeysPage", seite), 48, 116, 481, 370);
-        string[] texte = { "forward", "back", "left", "right", "sprint", "crouch", "interact", "bag", "move item", "flashlight", "change battery", "chat", "dance moves", "camera" };
+        string[] texte = { "forward", "back", "left", "right", "sprint", "crouch", "interact", "bag", "move item", "flashlight", "change battery", "chat", "dance moves", "camera", "sounds" };
         var tastenKnoepfe = new Button[texte.Length];
         for (int i = 0; i < texte.Length; i++)
         {
-            float x = i < 7 ? 0 : 250, y = (i < 7 ? i : i - 7) * 41;
-            Innen(Schrift(texte[i], tasten, texte[i], 18, Color.white, TextAnchor.MiddleLeft).rectTransform, x, y, 140, 34);
+            float x = i < 8 ? 0 : 250, y = (i < 8 ? i : i - 8) * 36;
+            Innen(Schrift(texte[i], tasten, texte[i], 18, Color.white, TextAnchor.MiddleLeft).rectTransform, x, y, 140, 31);
             tastenKnoepfe[i] = Knopf("Key " + texte[i], tasten, "", 18, out RectTransform tr);
-            Innen(tr, x + 143, y, 88, 34);
+            Innen(tr, x + 143, y, 88, 31);
         }
         Innen(Schrift("Fixed", tasten, "always: [esc] menu   [1-8] quick slots   [right mouse] look in the lobby", 14, new Color(1f, 1f, 1f, 0.5f)).rectTransform, 0, 294, 481, 20);
         Button zuruecksetzen = Knopf("ResetKeys", tasten, "RESET KEYS", 15, out RectTransform zs);
@@ -546,7 +546,7 @@ public static class MenueEinbauen
         RectTransform nurLobby = w;
         w = alles;
         Text hinweise = Schrift("Hints", w, "", 20, Color.white, TextAnchor.MiddleRight);
-        Setze(hinweise.rectTransform, 790, 975, 600, 24, RechtsUnten);
+        Setze(hinweise.rectTransform, 590, 975, 800, 24, RechtsUnten);
         Shadow schatten = hinweise.gameObject.AddComponent<Shadow>();
         schatten.effectColor = new Color(0f, 0f, 0f, 0.8f); schatten.effectDistance = new Vector2(1.5f, -1.5f);
 
@@ -602,24 +602,30 @@ public static class MenueEinbauen
         RectTransform rad = Setze(Kasten("DanceWheel", w), 420, 185, 600, 600, Mitte);
         Image sperre = rad.gameObject.AddComponent<Image>();
         sperre.color = Color.clear;
-        var stuecke = new Image[4];
-        for (int i = 0; i < 4; i++)
+        const string radBilder = Bilder + "Wheel/";
+        var stuecke = new Image[6]; var symbole = new Image[6]; var namen = new Text[6];
+        for (int i = 0; i < 6; i++)
         {
-            stuecke[i] = Flaeche($"Segment {i + 1}", rad, new Color(0.96f, 0.96f, 0.96f, 0.3f), "WheelSegment");
+            stuecke[i] = Flaeche($"Segment {i + 1}", rad, new Color(0.96f, 0.96f, 0.96f, 0.3f), "Wheel/Segment6");
             Fuellen(stuecke[i].rectTransform);
-            stuecke[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f * i);
+            stuecke[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, -60f * i);
         }
-        Setze2(Flaeche("DanceTop", rad, Color.white, "DanceTop"), 206, 9, 188, 214);
-        Setze2(Flaeche("DanceRight", rad, Color.white, "DanceRight"), 424, 191, 156, 219);
-        Setze2(Flaeche("DanceBottom", rad, Color.white, "DanceBottom"), 223, 395, 188, 221);
-        Setze2(Flaeche("DanceLeft", rad, Color.white, "DanceLeft"), -2, 191, 193, 219);
+        for (int i = 0; i < 6; i++)
+        {
+            float w6 = i * Mathf.PI / 3f, sx = 300f + Mathf.Sin(w6) * 200f, sy = 300f - Mathf.Cos(w6) * 200f;
+            symbole[i] = Flaeche($"Icon {i + 1}", rad, Color.white);
+            Setze2(symbole[i], sx - 65f, sy - 82f, 130f, 130f);
+            namen[i] = Schrift($"Name {i + 1}", rad, "", 22, Color.white);
+            Innen(namen[i].rectTransform, sx - 90f, sy + 50f, 180f, 30f);
+        }
+        Sprite[] Symbole(string art) => Enumerable.Range(0, 6).Select(i => AssetDatabase.LoadAssetAtPath<Sprite>($"{radBilder}{art}{i}.png")).ToArray();
         Setze2(Flaeche("Close", rad, new Color(0.96f, 0.96f, 0.96f, 0.3f), "Circle"), 275, 275, 50, 50);
         Innen(Schrift("X", rad, "x", 32, Color.black).rectTransform, 275, 271, 50, 50);
 
         LobbyUI ui = go.AddComponent<LobbyUI>();
         Trage(ui, ("root", alles.gameObject), ("lobbyOnly", nurLobby.gameObject), ("hintText", hinweise), ("chatArea", chat), ("readyButton", bereit), ("readyFrame", strich), ("readyText", bereitText), ("infoText", info), ("countdownText", zaehler),
             ("codeButton", codeKnopf), ("codeText", code), ("chat", chatGruppe), ("chatInputRow", eingabe.gameObject), ("chatOwnName", ich), ("chatInput", nachricht), ("chatSend", senden),
-            ("chatScroll", scroll), ("chatLine", zeile), ("wheel", rad.gameObject), ("wheelCenter", rad), ("wheelSegments", stuecke),
+            ("chatScroll", scroll), ("chatLine", zeile), ("wheel", rad.gameObject), ("wheelCenter", rad), ("wheelSegments", stuecke), ("wheelIcons", symbole), ("wheelNames", namen), ("danceIcons", Symbole("Dance")), ("voiceIcons", Symbole("Voice")),
             ("nameColors", new[] { Hex("#8f3fd6"), Hex("#c71fb0"), Hex("#3f8fd6"), Hex("#d6a83f"), Hex("#3fd6b4"), Hex("#d6663f"), Hex("#d63f6b"), Hex("#a9b0ba") }));
         var so = new SerializedObject(ui);
         SerializedProperty liste2 = so.FindProperty("cards");

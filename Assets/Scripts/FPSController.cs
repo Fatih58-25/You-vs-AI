@@ -369,6 +369,9 @@ public class FPSController : NetworkBehaviour
 
         transform.position = targetPosition;
         transform.rotation = Quaternion.Euler(0f, targetRotation.eulerAngles.y, 0f);
+        // Otherwise the others see the player glide through the house
+        if (IsSpawned && IsOwner && TryGetComponent(out Unity.Netcode.Components.NetworkTransform net))
+            net.Teleport(transform.position, transform.rotation, transform.localScale);
 
         velocity = Vector3.zero;
         xRotation = 0f;

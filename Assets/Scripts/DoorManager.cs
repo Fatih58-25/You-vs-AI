@@ -84,6 +84,33 @@ public class DoorManager : NetworkBehaviour
         if (open && doors[index].autoCloseSeconds > 0f) StartCoroutine(AutoClose(index));
     }
 
+    /// <summary>Server only.</summary>
+    public void SetOpen(int index, bool open)
+    {
+        if (!IsServer) return;
+        SetDoor(index, open);
+        if (open && doors[index].autoCloseSeconds > 0f) StartCoroutine(AutoClose(index));
+    }
+
+    /// <summary>Server only: the door of a start chamber.</summary>
+    public void SetChamber(int chamber, bool open)
+    {
+        foreach (Door door in doors)
+            if (IsServer && door != null && door.Chamber == chamber) SetDoor(door.index, open);
+    }
+
+    /// <summary>Server only: slams or opens the normal door closest to this place.</summary>
+    public void ToggleNearest(Vector3 place)
+    {
+        Door best = null;
+        foreach (Door door in doors)
+        {
+            if (door == null || door.locked || door.Chamber >= 0 || Mathf.Abs(door.Middle.y - 1f - place.y) > 1.5f) continue;
+            if (best == null || (door.Middle - place).sqrMagnitude < (best.Middle - place).sqrMagnitude) best = door;
+        }
+        if (IsServer && best != null) SetDoor(best.index, !best.IsOpen);
+    }
+
     private void SetDoor(int index, bool open)
     {
         ulong bit = 1UL << index;

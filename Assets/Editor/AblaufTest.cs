@@ -14,7 +14,7 @@ using UnityEngine.UI;
 
 /// <summary>Spielt den Ablauf Hauptmenue - Lobby - Match - Lobby - Hauptmenue automatisch durch und protokolliert ihn.</summary>
 [InitializeOnLoad]
-public static class AblaufTest
+public static partial class AblaufTest
 {
     private const string Protokoll = "Logs/AblaufTest.txt", Ordner = "Logs/Testbilder/";
     private static StringBuilder log;
@@ -29,14 +29,19 @@ public static class AblaufTest
             SessionState.SetBool("AblaufTest", false);
             log = new StringBuilder();
             Application.logMessageReceived += Mitschreiben;
-            lauf = Lauf();
+            lauf = SessionState.GetString("AblaufArt", "") == "Regeln" ? RegelLauf() : Lauf();
             EditorApplication.update += Schritt;
         };
     }
 
     [MenuItem("Tools/Game/Ablauf testen (Play Mode)")]
-    private static void Starten()
+    private static void Starten() => Beginne("");
+    [MenuItem("Tools/Game/Regeln testen (Play Mode)")]
+    private static void StartenRegeln() => Beginne("Regeln");
+
+    private static void Beginne(string art)
     {
+        SessionState.SetString("AblaufArt", art);
         File.WriteAllText(Protokoll, "startet\n");
         EditorSceneManager.SaveOpenScenes();
         EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
@@ -48,7 +53,7 @@ public static class AblaufTest
     private static void Schreibe(string s) { log.AppendLine($"{Time.realtimeSinceStartup:F1}s {s}"); File.WriteAllText(Protokoll, log.ToString()); }
     private static void Mitschreiben(string text, string spur, LogType art)
     {
-        if (art == LogType.Log) { if (text.StartsWith("[Items]") || text.StartsWith("[Power]")) Schreibe(text); return; }
+        if (art == LogType.Log) { if (text.StartsWith("[Items]") || text.StartsWith("[Power]") || text.StartsWith("[Rules]") || text.StartsWith("[Monster]")) Schreibe(text); return; }
         Schreibe($"[{art}] {text}" + (art == LogType.Warning ? "" : "\n" + string.Join("\n", spur.Split('\n').Take(6))));
     }
 
@@ -242,7 +247,8 @@ public static class AblaufTest
                 ding.Interact(ich2.gameObject); yield return 0.2f; Ruf(InventoryManager.LocalInstance, "ConfirmPlaceItem", Array.FindIndex(InventoryManager.LocalInstance.Slots, x => x.IsEmpty)); yield return 0.3f; InventoryManager.LocalInstance.SetInventoryOpen(false);
                 Schreibe($"{art} aufgehoben: Strom weg {MatchManager.Instance.PowerOut}");
             }
-            float weg = Time.realtimeSinceStartup;
+            R.TestHack(false); for (int i = 0; i < R.Count; i++) if (R.Get(i).id >= GameRules.FirstBotId) MatchManager.Instance.ReportFound(R.Get(i).id, ItemType.Key);
+            Schreibe($"Alle Schluessel gemeldet: Strom weg {MatchManager.Instance.PowerOut}"); float weg = Time.realtimeSinceStartup;
             ich2.Teleport(new Vector3(-6f + 3.6f - 5.5f, -2.25f, -18.5f), Quaternion.Euler(0, 90, 0)); ich2.Teleport(Feld<Vector3[]>(MonsterSpawner.Instance, "cages")[0] + new Vector3(-3.6f, 1.05f, -0.3f), Quaternion.LookRotation(Vector3.right));
             for (int i = 0; i < 6; i++) { yield return 0.35f; Bild("50_Flackern" + i); }
             Schreibe($"Flackern: dunkel {MatchManager.Instance.IsDark}, Monster im Kaefig {Monster().Length}, FPS {1f / Time.smoothDeltaTime:F0}");

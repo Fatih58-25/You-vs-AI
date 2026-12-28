@@ -1,0 +1,208 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEngine;
+using Phase = GameRules.Phase;
+using Role = GameRules.Role;
+using Trick = GameRules.Trick;
+
+/// <summary>Spielt die Regeln durch. Runde 1: ich werde faelschlich gewaehlt (Hologramm), dann Flucht. Runde 2: ich bin gehackt, die KI gewinnt.</summary>
+public static partial class AblaufTest
+{
+    private static GameRules R => GameRules.Instance;
+    private static FPSController Ich => FPSController.LocalInstance;
+    private static void Setze<T>(string feld, T wert) where T : unmanaged => ((NetworkVariable<T>)typeof(GameRules).GetField(feld, Alles).GetValue(R)).Value = wert;
+    private static string Sitze() => string.Join(", ", Enumerable.Range(0, R.Count).Select(i => R.Get(i)).Select(s => $"{GameRules.NameOf(s.id)} K{s.chamber + 1} {s.role}{(s.alive ? "" : " tot")} Luft {s.oxygen:F0}"));
+    private static Transform Leib(ulong id) => R.BodyOf(id);
+
+    private static IEnumerator RegelLauf()
+    {
+        yield return 3f;
+        string vorher = GameFlow.PlayerName; GameFlow.PlayerName = "Lena";
+        GameFlow.Instance.CreateRoom(true);
+        float ende = Time.realtimeSinceStartup + 90f; while (!InLobby && Time.realtimeSinceStartup < ende) yield return 0.2f;
+        yield return 1f;
+        LobbyManager lobby = LobbyManager.Instance; lobby.ChatReceived += (wer, was) => Schreibe($"[Chat] {GameRules.NameOf(wer)}: {was}"); LobbyUI ui = UnityEngine.Object.FindFirstObjectByType<LobbyUI>();
+        lobby.SelectCharacter(1); yield return 0.4f;
+        foreach (bool ton in new[] { false, true })
+        {
+            Sprite[] symbole = Feld<Sprite[]>(ui, ton ? "voiceIcons" : "danceIcons"); string[] namen = (string[])typeof(LobbyUI).GetField(ton ? "VoiceNames" : "DanceNames", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            for (int i = 0; i < 6; i++) { Feld<UnityEngine.UI.Image[]>(ui, "wheelIcons")[i].sprite = symbole[i]; Feld<UnityEngine.UI.Text[]>(ui, "wheelNames")[i].text = namen[i]; }
+            Feld<GameObject>(ui, "wheel").SetActive(true); yield return 0.4f; Bild("60_Rad_" + (ton ? "Sounds" : "Tanz")); yield return 0.4f; Feld<GameObject>(ui, "wheel").SetActive(false);
+        }
+        for (int d = 0; d < 6; d++) { PlayerCharacter.Local.Dance(d); yield return 1.6f; Bild("61_Tanz" + d); yield return 0.5f; }
+        for (int i = 0; i < 6; i++) { PlayerCharacter.Local.Voice(i); yield return 0.3f; }
+
+        for (int runde = 1; runde <= 2; runde++)
+        {
+            Schreibe($"===== Runde {runde}");
+            lobby.SetReady(true);
+            ende = Time.realtimeSinceStartup + 25f; while (MatchManager.Instance.CurrentState != MatchManager.MatchState.Playing && Time.realtimeSinceStartup < ende) yield return 0.2f;
+            yield return 2.5f;
+            Schreibe($"Match {MatchManager.Instance.CurrentState}, Phase {R.CurrentPhase}: {Sitze()}"); if (R.CurrentPhase != Phase.Keys) yield break;
+            R.TryGetLocal(out GameRules.Seat ich); Vector3 kammer = R.ChamberSpawn(ich.chamber);
+            R.TestHack(runde == 2);
+            Bild($"62_Kammer_R{runde}"); yield return 0.5f;
+            if (runde == 2) foreach (string s in new[] { "hallo wo seid ihr", "Ich bin im Keller :)", "hab was gefunden" }) { lobby.SendChat(s); yield return 0.4f; }
+            Vector3 vor = House.Instance.DoorFront(ich.chamber);
+            Ich.Teleport(vor + Vector3.up * 1.05f + (vor - House.Instance.PortraitFront(ich.chamber)) * 0.2f, Quaternion.LookRotation(new Vector3(Mathf.Sign(kammer.x - vor.x), 0, 0))); yield return 1f; Bild($"63_Portrait_R{runde}"); yield return 0.4f;
+            Schreibe($"Aus der Kammer: Tuer laesst sich noch oeffnen {UnityEngine.Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(x => x.name == $"Kammer_{ich.chamber + 1:00}_Tuer").CanInteract(Ich.gameObject)}");
+
+            // Ich hole meinen Schluessel, die Testspieler suchen selbst
+            WorldItem ding = UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).First(x => x.ItemData.itemType == ItemType.Key);
+            Ich.Teleport(ding.transform.position + Vector3.up, Quaternion.identity); yield return 0.4f; ding.Interact(Ich.gameObject); yield return 0.3f;
+            Ruf(InventoryManager.LocalInstance, "ConfirmPlaceItem", Array.FindIndex(InventoryManager.LocalInstance.Slots, x => x.IsEmpty)); yield return 0.3f; InventoryManager.LocalInstance.SetInventoryOpen(false);
+            float t0 = Time.realtimeSinceStartup; ende = t0 + 260f; int gefunden = -1; float melden = 0f; int k = 0;
+            while (!MatchManager.Instance.PowerOut && Time.realtimeSinceStartup < ende)
+            {
+                if (MatchManager.Instance.KeysFound != gefunden) { gefunden = MatchManager.Instance.KeysFound; Schreibe($"Schluessel {gefunden}/{R.Count}"); }
+                if (Time.realtimeSinceStartup > melden)
+                {
+                    melden = Time.realtimeSinceStartup + 20f;
+                    Schreibe("  Testspieler: " + string.Join(", ", UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Select(b => $"{b.transform.position:F1} {(ItemSpawner.Instance.RoomAt(b.transform.position + Vector3.down) is int r && r >= 0 ? House.RoomName(r) : "-")}")));
+                    if (runde == 1 && k < 4) { Bot b = UnityEngine.Object.FindFirstObjectByType<Bot>(); Ich.Teleport(b.transform.position - b.transform.forward * 1.6f, b.transform.rotation); yield return 0.3f; Bild("64_Testspieler" + k++); }
+                }
+                yield return 0.2f;
+            }
+            Schreibe($"Strom weg {MatchManager.Instance.PowerOut} nach {Time.realtimeSinceStartup - t0:F0}s");
+            if (!MatchManager.Instance.PowerOut) { foreach (WorldItem w in UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).Where(x => x.ItemData.itemType == ItemType.Key)) Schreibe($"  Schluessel liegt noch bei {w.transform.position:F1}"); MatchManager.Instance.SetPowerOut(true); }
+            ende = Time.realtimeSinceStartup + 25f; while (R.CurrentPhase != Phase.Hunt && Time.realtimeSinceStartup < ende) yield return 0.2f;
+            yield return 1.5f; Schreibe($"Jagd: {Sitze()}, gehackt {GameRules.NameOf(R.HackedId)}"); Bild($"65_Jagd_R{runde}"); yield return 0.4f;
+            typeof(MonsterSpawner).GetField("nextTime", Alles).SetValue(MonsterSpawner.Instance, float.MaxValue);
+
+            IEnumerator teil = runde == 1 ? Hologramm() : Gehackt(); while (teil.MoveNext()) yield return teil.Current;
+            ende = Time.realtimeSinceStartup + 40f; while (MatchManager.Instance.CurrentState == MatchManager.MatchState.Playing && Time.realtimeSinceStartup < ende) yield return 0.3f;
+            yield return 2f; Schreibe($"Danach: {MatchManager.Instance.CurrentState}, Lobby {LobbyUI.IsVisible}, Spieler {lobby.Count}, Bots {UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Length}, Phase {R.CurrentPhase}, Kamera an {Ich.GetComponentInChildren<Camera>(true).enabled}, blockiert {GameFlow.InputBlocked}");
+            Bild($"79_Lobby_R{runde}"); yield return 0.5f;
+        }
+        GameFlow.PlayerName = vorher;
+    }
+
+    private static IEnumerator Waehle(int kammer, string bild)
+    {
+        Setze("voteOpensAt", 0f); yield return 0.2f;
+        Vector3 v = House.Instance.PortraitFront(kammer); Schreibe($"Waehle {kammer + 1}, noetig {R.StampsNeeded} von {R.Voters}");
+        foreach (GameRules.Seat s in Enumerable.Range(0, R.Count).Select(i => R.Get(i)).Where(s => s.LooksActive && s.chamber != kammer).ToArray())
+        {
+            if (R.Stamps(kammer) >= R.StampsNeeded - 1 && bild != "") { yield return 0.8f; Bild(bild); yield return 0.4f; }
+            if (R.ChosenChamber < 0) R.SetStamp(s.id, kammer); yield return 0.1f;
+        }
+    }
+
+    private static IEnumerator Hologramm()
+    {
+        R.TryGetLocal(out GameRules.Seat ich);
+        // Monster klaut den Schluessel, Falle, Spukzimmer
+        PlayerStats leben = PlayerStats.LocalInstance; Schreibe($"Gesundheit {leben.CurrentHealth.Value:F0}");
+        typeof(GameRules).GetField("monsterStealsKey", Alles).SetValue(R, 1f); R.MonsterHit(Ich.transform); yield return 0.8f;
+        WorldItem[] neu = UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).Where(x => x.ItemData.itemType == ItemType.Key).ToArray(); Bild("65_Schluessel_weg");
+        Schreibe($"Monster getroffen: Gesundheit {leben.CurrentHealth.Value:F0}, Schluessel dabei {InventoryManager.LocalInstance.HasItemOfType(ItemType.Key)}, im Haus {neu.Length}"); yield return 0.4f;
+        if (neu.Length > 0)
+        {
+            Ich.Teleport(neu[0].transform.position + Vector3.up, Quaternion.identity); yield return 0.4f; neu[0].Interact(Ich.gameObject); yield return 0.3f;
+            Ruf(InventoryManager.LocalInstance, "ConfirmPlaceItem", Array.FindIndex(InventoryManager.LocalInstance.Slots, x => x.IsEmpty)); yield return 0.3f; InventoryManager.LocalInstance.SetInventoryOpen(false);
+            Schreibe($"Wieder aufgehoben: {InventoryManager.LocalInstance.HasItemOfType(ItemType.Key)}");
+        }
+        Feld<System.Collections.Generic.List<Vector3>>(R, "traps").Add(Ich.transform.position + Vector3.down); yield return 0.8f; Schreibe($"Falle: Gesundheit {leben.CurrentHealth.Value:F0}");
+        int spuk = Feld<System.Collections.Generic.List<int>>(R, "haunted")[0]; Ich.Teleport(ItemSpawner.Instance.RandomFloorPoint(spuk) + Vector3.up * 1.05f, Quaternion.identity); float h0 = leben.CurrentHealth.Value; yield return 4f; Schreibe($"4 s im Spukzimmer {House.RoomName(spuk)}: Gesundheit {h0:F1} -> {leben.CurrentHealth.Value:F1}"); Bild("65_Spuk"); yield return 0.4f;
+
+        // Ein Fehler: die anderen stempeln mich
+        Vector3 v = House.Instance.PortraitFront(ich.chamber), zu = v - House.Instance.DoorFront(ich.chamber);
+        Ich.Teleport(v + Vector3.up * 1.05f, Quaternion.LookRotation(new Vector3(-Mathf.Sign(v.x - R.ChamberSpawn(ich.chamber).x), 0, 0))); Ruf(FlashlightController.LocalInstance, "SetFlashlightServerRpc", true);
+        IEnumerator w = Waehle(ich.chamber, "66_Stempel"); while (w.MoveNext()) yield return w.Current;
+        yield return 3.6f; Ich.Teleport(v + Vector3.up * 1.05f - zu * 0.6f, Ich.transform.rotation); yield return 0.6f; Bild("67_Gruen_offen"); yield return 3f;
+        Schreibe($"Nach der falschen Wahl: {Sitze()}, Fehler {R.Mistakes}, frei {GameRules.LocalIsFree}"); Bild("68_Ich_Hologramm"); yield return 0.4f;
+
+        Camera kk = new GameObject("Testkamera").AddComponent<Camera>(); kk.depth = 60; kk.nearClipPlane = 0.05f; Vector3 bett = R.ChamberSpawn(ich.chamber);
+        kk.transform.position = bett + new Vector3(0.3f, 0.9f, 1.4f); kk.transform.LookAt(bett + Vector3.down * 0.9f); yield return 0.5f; Bild("68_Mein_Koerper"); yield return 0.4f; UnityEngine.Object.Destroy(kk.gameObject);
+
+        // Von aussen ansehen
+        Camera k = new GameObject("Testkamera").AddComponent<Camera>(); k.depth = 60; k.nearClipPlane = 0.05f; k.targetDisplay = 0;
+        Vector3 mitte = ItemSpawner.Instance.RoomCenter(Array.IndexOf(ItemSpawner.Instance.roomNames, "Salon"));
+        Vector3 platz = ItemSpawner.Instance.points.Where((p, i) => !ItemSpawner.Instance.pointOnFurniture[i]).OrderBy(p => Vector3.Distance(p, mitte)).First();
+        Ich.Teleport(platz + Vector3.up * 1.05f, Quaternion.identity); FieldInfo dritte = typeof(PlayerCharacter).GetField("thirdPerson", Alles);
+        for (int i = 0; i < 4; i++)
+        {
+            float bis = Time.realtimeSinceStartup + 0.5f; while (Time.realtimeSinceStartup < bis) { k.transform.position = platz + new Vector3(0.5f, 1.5f, 2.1f); k.transform.LookAt(platz + Vector3.up * 1.05f); yield return 0f; }
+            if (i == 2) PlayerCharacter.Local.Flare(); Bild("69_Hologramm" + i); yield return 0.1f;
+        }
+        dritte.SetValue(PlayerCharacter.Local, false); UnityEngine.Object.Destroy(k.gameObject); yield return 0.3f;
+
+        // Aufgabe erfuellen, helfen, zu langsam sein
+        int hier = ItemSpawner.Instance.RoomAt(Ich.transform.position + Vector3.down); Schreibe($"Hologramm steht in {(hier < 0 ? "-" : House.RoomName(hier))}");
+        ende2 = Time.realtimeSinceStartup + 30f; while (R.TryGetLocal(out ich) && ich.task == Trick.None && Time.realtimeSinceStartup < ende2) yield return 0.2f;
+        Schreibe($"Aufgabe: {ich.task} in {House.RoomName(ich.taskRoom)}, noch {ich.taskUntil - R.Now:F0}s"); Bild("70_Aufgabe"); yield return 0.4f;
+        R.HelpServerRpc(); yield return 0.6f; R.TryGetLocal(out ich); Schreibe($"Geholfen: Luft {ich.oxygen:F0}"); Bild("71_Geholfen"); yield return 5.5f;
+        Vector3 ziel = ItemSpawner.Instance.RandomFloorPoint(ich.taskRoom); Ich.Teleport(ziel + Vector3.up * 1.05f, Quaternion.identity); yield return 0.5f; R.TrickServerRpc(ich.task, ich.taskRoom); yield return 0.4f; float luft = ich.oxygen; R.TryGetLocal(out ich); Schreibe($"Aufgabe erledigt: {ich.task == Trick.None}, Luft {luft:F0} -> {ich.oxygen:F0}");
+
+        // Jetzt der Richtige
+        R.TryGet(R.HackedId, out GameRules.Seat ki); w = Waehle(ki.chamber, ""); while (w.MoveNext()) yield return w.Current;
+        ende2 = Time.realtimeSinceStartup + 15f; while (R.CurrentPhase == Phase.Hunt && Time.realtimeSinceStartup < ende2) yield return 0.2f; yield return 1f;
+        R.TryGetLocal(out ich); Schreibe($"Phase {R.CurrentPhase}: {Sitze()}, ich {Vector3.Distance(Ich.transform.position, R.ChamberSpawn(ich.chamber)):F1} m vom Kammerplatz, Schluessel dabei {InventoryManager.LocalInstance.HasItemOfType(ItemType.Key)}"); Bild("72_Flucht"); yield return 0.4f;
+        if (R.CurrentPhase != Phase.Escape) yield break;
+        House.Fixture schalter = UnityEngine.Object.FindObjectsByType<House.Fixture>(FindObjectsSortMode.None).First(x => x.kind == House.Fixture.Kind.ElevatorSwitch && x.chamber == ich.chamber);
+        Vector3 kabine = House.Instance.CabinFloor(ich.chamber, false), davor = R.ChamberSpawn(ich.chamber);
+        Ich.Teleport(new Vector3(davor.x, davor.y, kabine.z), Quaternion.LookRotation(new Vector3(kabine.x - davor.x, 0, 0))); yield return 0.3f;
+        schalter.Interact(Ich.gameObject); yield return 2f; Schreibe($"Aufzug {R.Elevator(ich.chamber)}"); Bild("73_Aufzug_offen"); yield return 0.3f;
+        // wirklich hineingehen
+        CharacterController cc = Ich.GetComponent<CharacterController>(); ende2 = Time.realtimeSinceStartup + 6f; int f = -1;
+        while (R.Elevator(ich.chamber) == 1 && Time.realtimeSinceStartup < ende2) { if (f != Time.frameCount) { f = Time.frameCount; Vector3 d = kabine - Ich.transform.position; d.y = 0; if (d.magnitude > 0.15f) cc.Move(d.normalized * 2f * Time.deltaTime); } yield return 0f; }
+        Schreibe($"In der Kabine {Ich.transform.position:F1}, Aufzug {R.Elevator(ich.chamber)}"); yield return 3f; Bild("74_Kabine"); yield return 5f;
+        Schreibe($"Unten {Ich.transform.position:F1}, Aufzug {R.Elevator(ich.chamber)}, in der Halle {House.IsInHall(Ich.transform.position)}"); Bild("75_Unten"); yield return 0.4f;
+        t1 = Time.realtimeSinceStartup; ende2 = t1 + 130f; while (!R.ExitOpen && R.CurrentPhase == Phase.Escape && Time.realtimeSinceStartup < ende2) yield return 0.3f;
+        Schreibe($"Ausgang offen {R.ExitOpen} nach {Time.realtimeSinceStartup - t1:F0}s, Testspieler {string.Join(", ", UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Select(b => b.transform.position.ToString("F1")))}");
+        Ich.Teleport(House.Instance.HallMiddle + Vector3.up * 1.05f, Quaternion.identity); yield return 0.1f; Transform tuer = GameObject.Find("Ausgangstuer_L").transform; Vector3 hin = tuer.GetComponent<Renderer>().bounds.center - Ich.transform.position; hin.y = 0; Ich.Teleport(Ich.transform.position, Quaternion.LookRotation(hin)); yield return 2.6f; Bild("76_Ausgang"); yield return 0.4f;
+        ende2 = Time.realtimeSinceStartup + 25f; while (Time.realtimeSinceStartup < ende2 && R.CurrentPhase == Phase.Escape && !Enumerable.Range(0, R.Count).Any(i => R.Get(i).role == Role.Escaped)) yield return 0.3f;
+        Schreibe("Vor meinem Ziel: " + Sitze()); Ich.Teleport(House.Goal + Vector3.up * 1.05f, Quaternion.identity); yield return 1.5f; Bild("77_Draussen");
+        ende2 = Time.realtimeSinceStartup + 70f; while (R.CurrentPhase == Phase.Escape && Time.realtimeSinceStartup < ende2) yield return 0.3f;
+        yield return 1f; Schreibe($"Ende {R.CurrentPhase}: {Sitze()}"); Bild("78_Ende_gut"); yield return 0.4f;
+    }
+    private static float ende2, t1;
+
+    private static IEnumerator Gehackt()
+    {
+        yield return 1f; R.TryGetLocal(out GameRules.Seat ich);
+        Bot ki = UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).First(b => Vector3.Distance(b.transform.position, Leib(R.HackedId).position) < 0.1f);
+        Schreibe($"Ich {Ich.transform.position:F1} ({Vector3.Distance(Ich.transform.position, R.ChamberSpawn(ich.chamber)):F1} m vom Kammerplatz), die KI als ich bei {ki.transform.position:F1}, frei {GameRules.LocalIsFree}"); Bild("80_Gehackt"); yield return 0.4f;
+        House.Fixture schirm = UnityEngine.Object.FindObjectsByType<House.Fixture>(FindObjectsSortMode.None).First(x => x.kind == House.Fixture.Kind.Screens && x.chamber == ich.chamber);
+        Schreibe($"Bildschirm benutzbar {schirm.CanInteract(Ich.gameObject)}"); schirm.Interact(Ich.gameObject); yield return 0.6f; Schreibe($"Schaut {RulesUI.Watching}"); Bild("81_Kamera0"); yield return 0.3f;
+        RulesUI rui = UnityEngine.Object.FindFirstObjectByType<RulesUI>();
+        foreach (int r in new[] { 5, 9, 15, 21 }) { Ruf(rui, "LookInto", r); yield return 1.5f; Bild("81_Kamera" + r); Schreibe($"Kamera {r}: FPS {1f / Time.smoothDeltaTime:F0}"); yield return 0.3f; }
+        foreach (string s in new[] { "Lena wo bist du?", "wer ist die ki??", "hast du deinen schlüssel?", "kommt mal her" }) { ki.StartCoroutine((IEnumerator)Ruf(ki, "Answer", s)); yield return 0.2f; }
+        // Der KI zusehen
+        ItemSpawner orte = ItemSpawner.Instance;
+        for (int i = 0; i < 3; i++) { yield return 5f; int r = orte.RoomAt(ki.transform.position + Vector3.down); Schreibe($"KI bei {ki.transform.position:F1} {(r < 0 ? "-" : House.RoomName(r))}"); if (r >= 0) { Ruf(rui, "LookInto", r); yield return 0.3f; Bild("82_KI" + i); yield return 0.3f; } }
+        foreach (Trick t in GameRules.Tricks(Role.Hacked)) { R.TrickServerRpc(t, 9); Ruf(rui, "LookInto", 9); yield return 1f; if (t == Trick.Monster) Bild("83_Monster"); yield return 5.2f; Schreibe($"Trick {t} gemacht"); }
+        R.HelpServerRpc(); yield return 0.5f; R.TryGetLocal(out ich); Schreibe($"Geholfen: Luft {ich.oxygen:F0}"); Bild("84_Aufgaben"); yield return 0.4f;
+        // Eine Aufgabe verpassen
+        ende2 = Time.realtimeSinceStartup + 40f; while (R.TryGetLocal(out ich) && ich.task == Trick.None && Time.realtimeSinceStartup < ende2) yield return 0.2f;
+        var liste = Feld<NetworkList<GameRules.Seat>>(R, "seats"); for (int i = 0; i < liste.Count; i++) if (liste[i].id == ich.id) { GameRules.Seat s = liste[i]; s.taskUntil = R.Now + 1f; liste[i] = s; }
+        float luft = ich.oxygen; yield return 2f; R.TryGetLocal(out ich); Schreibe($"Aufgabe verpasst: Luft {luft:F0} -> {ich.oxygen:F0}");
+        RulesUI.Watch(false); yield return 0.4f; Schreibe($"Aufgestanden: schaut {RulesUI.Watching}, Kamera {Ich.GetComponentInChildren<Camera>(true).enabled}");
+
+        // Falsche Wahl: ein Testspieler wird Hologramm
+        GameRules.Seat opfer = Enumerable.Range(0, R.Count).Select(i => R.Get(i)).First(s => s.role == Role.Active);
+        IEnumerator w = Waehle(opfer.chamber, ""); while (w.MoveNext()) yield return w.Current;
+        ende2 = Time.realtimeSinceStartup + 12f; while (R.Mistakes == 0 && Time.realtimeSinceStartup < ende2) yield return 0.2f; yield return 1f; Schreibe(Sitze());
+        Transform h = Leib(opfer.id); Camera k = new GameObject("Testkamera").AddComponent<Camera>(); k.depth = 60; k.nearClipPlane = 0.05f;
+        for (int i = 0; i < 3; i++)
+        {
+            float bis = Time.realtimeSinceStartup + 0.9f; while (Time.realtimeSinceStartup < bis) { k.transform.position = h.position + h.forward * 2.2f + Vector3.up * 0.5f; k.transform.LookAt(h.position + Vector3.up * 0.1f); yield return 0f; }
+            Bild("85_Bot_Hologramm" + i); yield return 0.1f;
+        }
+        Vector3 bett = R.ChamberSpawn(opfer.chamber); k.transform.position = bett + new Vector3(-Mathf.Sign(bett.x - 1.99f) * 1.6f, 0.9f, 0.6f); k.transform.LookAt(bett + Vector3.down * 0.9f); yield return 0.4f; Bild("86_Koerper_in_Kammer"); yield return 0.3f; UnityEngine.Object.Destroy(k.gameObject);
+
+        // Unentschieden
+        yield return 3f; Setze("voteOpensAt", 0f); GameRules.Seat[] rest = Enumerable.Range(0, R.Count).Select(i => R.Get(i)).Where(s => s.LooksActive).ToArray();
+        for (int i = 0; i < rest.Length; i++) R.SetStamp(rest[i].id, rest[(i + 1) % rest.Length].chamber); yield return 0.5f; Schreibe($"Unentschieden bei {rest.Length}: naechste Wahl in {R.VoteOpensIn:F0}s");
+        // Noch ein Fehler: die KI gewinnt
+        opfer = Enumerable.Range(0, R.Count).Select(i => R.Get(i)).First(s => s.role == Role.Active); w = Waehle(opfer.chamber, ""); while (w.MoveNext()) yield return w.Current;
+        ende2 = Time.realtimeSinceStartup + 15f; while (R.CurrentPhase == Phase.Hunt && Time.realtimeSinceStartup < ende2) yield return 0.2f; yield return 1f;
+        Schreibe($"Ende {R.CurrentPhase}: {Sitze()}"); Bild("87_Ende_KI"); yield return 0.4f;
+    }
+}
+#endif

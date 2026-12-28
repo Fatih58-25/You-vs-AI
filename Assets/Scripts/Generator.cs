@@ -57,7 +57,7 @@ public class Generator : MonoBehaviour, IInteractable
         return best;
     }
 
-    public bool CanInteract(GameObject interactor) => Dark && !sent;
+    public bool CanInteract(GameObject interactor) => Dark && !sent && GameRules.LocalIsFree;
 
     /// <summary>Pressing starts, Update goes on as long as the key is held.</summary>
     public void Interact(GameObject interactor) => repairing = CanRepair;
@@ -66,7 +66,7 @@ public class Generator : MonoBehaviour, IInteractable
                             Vector3.Distance(FPSController.LocalInstance.transform.position, GetIndicatorWorldPosition()) <= reach;
     private static bool HasLight => FlashlightController.LocalInstance != null && FlashlightController.LocalInstance.IsOn;
     private static bool Alive => PlayerStats.LocalInstance != null && !PlayerStats.LocalInstance.IsDead;
-    private bool CanRepair => Dark && !sent && Alive && HasLight && InReach;
+    private bool CanRepair => Dark && !sent && GameRules.LocalIsFree && Alive && HasLight && InReach;
 
     void Update()
     {
@@ -80,7 +80,6 @@ public class Generator : MonoBehaviour, IInteractable
             {
                 progress = 0f;
                 sent = false;
-                Show("the power is out! repair a generator in the basement...", 8f);
             }
             else if (playing)
             {
@@ -145,7 +144,7 @@ public class Generator : MonoBehaviour, IInteractable
         if (Time.time < messageUntil) Label(middle, 170f, message, 30, Mathf.Clamp01(messageUntil - Time.time));
 
         bool bagOpen = InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.IsOpen;
-        if (bagOpen || !Dark || sent || !Alive || !InReach) return;
+        if (bagOpen || !Dark || sent || !GameRules.LocalIsFree || !Alive || !InReach) return;
         if (!HasLight)
         {
             Label(middle, 850f, "too dark... you need your flashlight", 24, 1f);

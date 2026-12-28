@@ -8,6 +8,8 @@ using UnityEngine;
 [ExecuteAlways]
 public class HausLichter : MonoBehaviour
 {
+    public static HausLichter Instance { get; private set; }
+
     [Tooltip("So viele Lampen duerfen gleichzeitig an sein.")]
     [Range(1, 40)] public int maxLampen = 14;
 
@@ -49,6 +51,7 @@ public class HausLichter : MonoBehaviour
 
     private void OnEnable()
     {
+        Instance = this;
         naechsterCheck = 0f;
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.update -= EditorSchritt;
@@ -112,6 +115,12 @@ public class HausLichter : MonoBehaviour
             Light l = lampen[i];
             if (l == null) continue;
             float voll = staerken[i] * helligkeit;
+            if (Time.time < stoertBis && (l.transform.position - stoerOrt).sqrMagnitude < stoerRadius * stoerRadius && aktiv[i] && !dunkel)
+            {
+                l.intensity = Mathf.PerlinNoise(Time.time * 15f, i * 3.1f) > 0.55f ? voll : 0f;
+                l.enabled = l.intensity > 0.001f;
+                continue;
+            }
             if (stromWeg && !Brennt(i))
             {
                 // Erst unruhig flackern, dann aus
@@ -143,6 +152,29 @@ public class HausLichter : MonoBehaviour
         if (clip != null) ton.PlayOneShot(clip);
     }
 
+    private Vector3 stoerOrt;
+    private float stoerRadius, stoertBis;
+
+    /// <summary>Ein Gefangener laesst die Lampen in einem Raum flackern. Ohne Strom gehen sie dabei kurz an.</summary>
+    public System.Collections.IEnumerator Stoere(Vector3 ort, float radius, float sekunden)
+    {
+        if (!dunkel)
+        {
+            (stoerOrt, stoerRadius, stoertBis) = (ort, radius, Time.time + sekunden);
+            yield break;
+        }
+        Light l = new GameObject("Stoerung").AddComponent<Light>();
+        l.transform.position = ort + Vector3.up * 2.1f;
+        l.range = radius * 1.4f;
+        l.color = new Color(1f, 0.75f, 0.5f);
+        for (float t = 0f; t < sekunden; t += Time.deltaTime)
+        {
+            l.intensity = Mathf.PerlinNoise(Time.time * 15f, 0f) > 0.55f ? 1.6f : 0f;
+            yield return null;
+        }
+        Destroy(l.gameObject);
+    }
+
     /// <summary>Gluehbirnen, Roehren und Bildschirme im Haus an oder aus.</summary>
     private void Gluehen(bool an)
     {
@@ -152,6 +184,8 @@ public class HausLichter : MonoBehaviour
         {
             foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
+                // Die Kammern haengen am eigenen Strom der KI
+                if (r.name.StartsWith("Kammer_") || r.name.StartsWith("Aufzug_") || r.name == "Fluchthalle") continue;
                 Material[] stoffe = r.sharedMaterials;
                 for (int i = 0; i < stoffe.Length; i++)
                     if (stoffe[i] != null && stoffe[i].HasProperty(Leuchten) && stoffe[i].GetColor(Leuchten).maxColorComponent > 0.01f &&

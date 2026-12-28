@@ -202,7 +202,7 @@ public class InventoryManager : NetworkBehaviour
 
 
         // Menu, lobby or loading screen: ignore the inventory keys
-        if (GameFlow.InputBlocked) return;
+        if (GameFlow.InputBlocked || !GameRules.LocalIsFree) return;
 
         // Toggle inventory with Tab
         if (Keys.Down(GameKey.Bag))
@@ -391,6 +391,18 @@ public class InventoryManager : NetworkBehaviour
         {
             if (!slots[i].IsEmpty && slots[i].item.itemType == type)
                 return true;
+        }
+        return false;
+    }
+
+    /// <summary>Takes one item of this type out of the bag. False if there is none.</summary>
+    public bool TryConsume(ItemType type)
+    {
+        for (int i = 0; i < SlotCount; i++)
+        {
+            if (slots[i].IsEmpty || slots[i].item.itemType != type) continue;
+            ConsumeItemAt(i);
+            return true;
         }
         return false;
     }

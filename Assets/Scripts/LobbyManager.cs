@@ -38,6 +38,8 @@ public class LobbyManager : NetworkBehaviour
         [Tooltip("Picture on the card. Empty = red placeholder square.")]
         public Sprite portrait;
         public GameObject model;
+        [Tooltip("Six sounds for the wheel: hey, laugh, scream, whistle, cough, help.")]
+        public AudioClip[] voices = new AudioClip[0];
     }
 
     public Character[] characters = new Character[0];
@@ -163,12 +165,43 @@ public class LobbyManager : NetworkBehaviour
     private void ChatServerRpc(string message, ServerRpcParams rpc = default)
     {
         if (message.Length > 120) return;
-        ChatClientRpc(rpc.Receive.SenderClientId, message);
+        ulong id = rpc.Receive.SenderClientId;
+        GameRules rules = GameRules.Instance;
+        if (rules != null && rules.CurrentPhase == GameRules.Phase.Hunt && rules.TryGet(id, out GameRules.Seat seat))
+        {
+            // Prisoners and the dead cannot reach the others any more
+            if (seat.role != GameRules.Role.Active || !seat.alive) return;
+        }
+        if (rules != null && rules.CurrentPhase != GameRules.Phase.None) rules.HabitsOf(id).messages.Add(message);
+        ChatClientRpc(id, message);
         MatchManager.Instance.ReportChatMessage();
     }
 
     [ClientRpc]
     private void ChatClientRpc(ulong clientId, string message) => ChatReceived?.Invoke(clientId, message);
+
+    /// <summary>Server only: the AI writes in the name of a player.</summary>
+    public void ChatAs(ulong id, string message)
+    {
+        if (IsServer) ChatClientRpc(id, message);
+    }
+
+    // --- Test players (server) ---
+
+    private static readonly string[] BotNames = { "Jan", "Viktoria", "Fatih", "Mila", "Tom", "Nora", "Ben", "Ida" };
+
+    public void AddBot(ulong id)
+    {
+        int character = 0;
+        while (TryGetOwner(character, out _)) character++;
+        string name = BotNames[(int)(id % (ulong)BotNames.Length)];
+        players.Add(new Player { clientId = id, name = NameTaken(name) ? name + " 2" : name, character = character, ready = true });
+    }
+
+    public void RemoveBots()
+    {
+        for (int i = players.Count - 1; i >= 0; i--) if (players[i].clientId >= GameRules.FirstBotId) players.RemoveAt(i);
+    }
 
     // --- Server ---
 

@@ -120,6 +120,20 @@ public class PlayerStats : NetworkBehaviour
         ModifyHealthServerRpc(amount);
     }
 
+    /// <summary>Server only: monsters, traps and everything else that hurts.</summary>
+    public void ServerDamage(float amount)
+    {
+        if (!IsServer || IsDead) return;
+        CurrentHealth.Value = Mathf.Clamp(CurrentHealth.Value - amount, 0f, maxHealth);
+        if (amount >= 5f) DamageFlashClientRpc();
+    }
+
+    [ClientRpc]
+    private void DamageFlashClientRpc()
+    {
+        if (IsOwner) damageFlashAlpha = Mathf.Clamp01(damageFlashAlpha + 0.55f);
+    }
+
     /// <summary>Server only: full health again, for a new match or back in the lobby.</summary>
     public void ResetHealth()
     {

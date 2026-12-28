@@ -7,7 +7,7 @@ using Random = UnityEngine.Random;
 
 /// <summary>
 /// Until it gets dark, every monster stands in its cage in the basement. Then they break out and turn up all over the house:
-/// standing somewhere, running at a player or outside a window, and then vanish into thin air. They never hurt anyone.
+/// standing somewhere, running at a player or outside a window, and then vanish into thin air. Who gets caught loses health and sometimes the key. Crouching without light hides you.
 /// The server decides when and where, every client plays it. Lives on the MatchManager object.
 /// </summary>
 public class MonsterSpawner : NetworkBehaviour
@@ -108,19 +108,40 @@ public class MonsterSpawner : NetworkBehaviour
         if (Time.time < nextTime) return;
 
         // No good spot near anyone: try again shortly
-        nextTime = Time.time + (TryAppear() ? Random.Range(minPause, maxPause) : 2f);
+        // The more mistakes, the more often
+        nextTime = Time.time + (TryAppear() ? Random.Range(minPause, maxPause) / (1f + 0.5f * GameRules.Instance.Mistakes) : 2f);
     }
 
     private bool TryAppear()
     {
         if (monsters.Length == 0) return false;
         var players = new List<NetworkObject>();
-        foreach (NetworkClient client in NetworkManager.ConnectedClientsList)
-            if (client.PlayerObject != null && !client.PlayerObject.GetComponent<PlayerStats>().IsDead) players.Add(client.PlayerObject);
+        GameRules rules = GameRules.Instance;
+        for (int i = 0; i < rules.Count; i++)
+        {
+            GameRules.Seat seat = rules.Get(i);
+            Transform body = seat.LooksActive ? rules.BodyOf(seat.id) : null;
+            if (body != null && !body.GetComponent<PlayerCharacter>().IsHiding) players.Add(body.GetComponent<NetworkObject>());
+        }
         if (players.Count == 0) return false;
 
         NetworkObject target = players[Random.Range(0, players.Count)];
         return (Random.value < windowChance && TryWindow(target)) || TryRoom(target);
+    }
+
+    /// <summary>Server only: a prisoner sends a monster into this room, best to somebody who is there.</summary>
+    public void AppearIn(int room)
+    {
+        GameRules rules = GameRules.Instance;
+        for (int i = 0; i < rules.Count; i++)
+        {
+            GameRules.Seat seat = rules.Get(i);
+            Transform body = seat.LooksActive ? rules.BodyOf(seat.id) : null;
+            if (body != null && ItemSpawner.Instance.RoomAt(body.position + Vector3.down) == room && TryRoom(body.GetComponent<NetworkObject>())) return;
+        }
+        // Nobody there: it just stands in the room for a while
+        if (NetworkManager.LocalClient.PlayerObject != null)
+            Appear(ItemSpawner.Instance.RandomFloorPoint(room), NetworkManager.LocalClient.PlayerObject, Kind.Stand, ItemSpawner.Instance.roomNames[room]);
     }
 
     private bool TryRoom(NetworkObject target)
@@ -312,12 +333,14 @@ public class MonsterSpawner : NetworkBehaviour
         Body body = Create(monster, position);
         body.LookAt(player.position, 1f);
         Transform t = body.go.transform;
+        PlayerCharacter look = player.GetComponent<PlayerCharacter>();
         if (kind == Kind.Window) AddFaceLight(body);
 
         Play(body, appearSound, 0.7f);
         if (kind == Kind.Window) Play(body, windowSounds);
         else if (kind == Kind.Stand) Play(body, monster.idleSounds);
 
+        bool summoned = !Dark; // by a prisoner, while there is light
         bool leaving = false;
         bool running = false;
         float runAt = kind == Kind.Run ? Random.Range(1f, 2f) : float.MaxValue;
@@ -342,7 +365,9 @@ public class MonsterSpawner : NetworkBehaviour
             {
                 float step = runSpeed * Time.deltaTime;
                 // Right in front of the player, a door in the way or running too long: gone
-                leave = way.magnitude < 1.7f || time > runAt + 6f || Blocked(t.position, way.normalized * 0.5f, player);
+                bool caught = way.magnitude < 1.15f;
+                if (caught && !leaving && IsServer) GameRules.Instance.MonsterHit(player);
+                leave = caught || (way.magnitude > 2.5f && look != null && look.IsHiding) || time > runAt + 6f || Blocked(t.position, way.normalized * 0.5f, player);
                 if (way.magnitude > 0.7f && !Blocked(t.position, way.normalized * (step + 0.1f), player)) t.position += way.normalized * step;
             }
             else
@@ -355,7 +380,7 @@ public class MonsterSpawner : NetworkBehaviour
                 }
             }
 
-            leave |= !Dark; // the generator runs again
+            leave |= !Dark && !summoned; // the generator runs again
             if (leave && !leaving)
             {
                 leaving = true;

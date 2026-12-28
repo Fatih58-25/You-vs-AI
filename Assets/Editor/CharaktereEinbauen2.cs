@@ -49,9 +49,10 @@ public static partial class CharaktereEinbauen
             if (geister == null) geister = lobby.gameObject.AddComponent<MonsterSpawner>();
             MonsterEintragen(geister);
             foreach (GameObject g in s.GetRootGameObjects())
-                if (g.TryGetComponent(out HausLichter licht)) { licht.stromausfallTon = Ton("PowerOut"); licht.flackerTon = Ton("PowerFlicker"); licht.ohneStrom = new[] { "Moon", "SkyFill", "Candle", "Fire", "Furnace", "Coal", "Oil", "Lantern", "Laterne", "TeaLight", "GlassGlow", "B_Wine_Table" }; EditorUtility.SetDirty(licht); }
+                if (g.TryGetComponent(out HausLichter licht)) { licht.stromausfallTon = Ton("PowerOut"); licht.flackerTon = Ton("PowerFlicker"); licht.ohneStrom = new[] { "Moon", "SkyFill", "Candle", "Fire", "Furnace", "Coal", "Oil", "Lantern", "Laterne", "TeaLight", "GlassGlow", "B_Wine_Table", "Kammer", "Aufzug", "Halle_Licht" }; EditorUtility.SetDirty(licht); }
             GeneratorBauen(s);
             lobby.characters = Spielbar.Select(f => new LobbyManager.Character { name = f.name, model = Lade<GameObject>(Vorlagen + f.name + ".prefab"), portrait = Lade<Sprite>(Karten + f.name + ".png") }).ToArray();
+            RegelnEinbauen(s, lobby);
             EditorUtility.SetDirty(lobby); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s);
             Schreibe($"Lobby: {lobby.characters.Count(c => c.model != null && c.portrait != null)} Figuren mit Bild");
             AssetDatabase.SaveAssets();
@@ -72,7 +73,7 @@ public static partial class CharaktereEinbauen
         while (c.layers.Length > 1) c.RemoveLayer(1);
 
         foreach ((string name, string clip) in new[] { ("Idle", "Idle"), ("Walk", "Walking"), ("Run", "Running"), ("Injured", "Injured Walking"),
-            ("SneakIdle", "Ninja Idle"), ("Sneak", "Sneak Walk"), ("Dance0", "Belly Dance"), ("Dance1", "Locking Hip Hop Dance"), ("Dance2", "Snake Hip Hop Dance"), ("Dance3", "Thriller Part 2"), ("Die", "Dying Backwards") })
+            ("SneakIdle", "Ninja Idle"), ("Sneak", "Sneak Walk"), ("Dance0", "Belly Dance"), ("Dance1", "Locking Hip Hop Dance"), ("Dance2", "Locking Hip Hop Dance|2"), ("Dance3", "Snake Hip Hop Dance"), ("Dance4", "Snake Hip Hop Dance|2"), ("Dance5", "Thriller Part 2"), ("Die", "Dying Backwards") })
         {
             AnimatorState z = m.AddState(name);
             z.motion = Clip(clip); z.iKOnFeet = true; z.speedParameter = "Speed"; z.speedParameterActive = true;
