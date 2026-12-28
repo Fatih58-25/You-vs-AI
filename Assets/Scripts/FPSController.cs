@@ -80,6 +80,15 @@ public class FPSController : NetworkBehaviour
     private bool isCrouching = false;
     private bool isMenuOpen = false;
 
+    public bool IsCrouching => isCrouching;
+    /// <summary>Looking down is positive, in degrees.</summary>
+    public float Pitch => xRotation;
+    /// <summary>What walking and limping add to the camera position.</summary>
+    public Vector3 CameraBob => playerCamera.transform.localPosition - new Vector3(defaultCamLocalX, currentCamBaseY, 0f);
+    /// <summary>Top of the capsule, from the player's origin.</summary>
+    public float CapsuleTop => controller.center.y + controller.height * 0.5f;
+    private static bool IsDead => PlayerStats.LocalInstance != null && PlayerStats.LocalInstance.IsDead;
+
     // --- Getters for Pause Menu ---
     public float MouseSensitivity => mouseSensitivity;
     public bool InvertY => invertY;
@@ -159,7 +168,7 @@ public class FPSController : NetworkBehaviour
     {
         if (!enableCrouch) return;
 
-        if (!isMenuOpen && (Keys.Down(GameKey.Crouch) || (Input.GetKeyDown(KeyCode.LeftControl) && !Keys.IsUsed(KeyCode.LeftControl))))
+        if (!isMenuOpen && !IsDead && (Keys.Down(GameKey.Crouch) || (Input.GetKeyDown(KeyCode.LeftControl) && !Keys.IsUsed(KeyCode.LeftControl))))
         {
             isCrouching = !isCrouching;
             if (isCrouching) isSprinting = false;
@@ -190,6 +199,7 @@ public class FPSController : NetworkBehaviour
 
         float inputX = Keys.Axis(GameKey.Left, GameKey.Right);
         float inputZ = Keys.Axis(GameKey.Back, GameKey.Forward);
+        if (IsDead) inputX = inputZ = 0f;
         bool isMoving = inputX != 0f || inputZ != 0f;
 
         bool inDanger = PlayerStats.LocalInstance != null && PlayerStats.LocalInstance.IsInDanger;

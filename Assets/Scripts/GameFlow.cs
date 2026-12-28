@@ -47,8 +47,10 @@ public class GameFlow : MonoBehaviour
     }
 
     /// <summary>True while gameplay keys (inventory, flashlight, interact) must do nothing.</summary>
-    public static bool InputBlocked =>
-        PauseMenuUI.IsOpen || LobbyUI.IsVisible || LobbyUI.UsesKeys || (Instance != null && Instance.loadingVisible);
+    public static bool InputBlocked => MenuOpen || LobbyUI.IsVisible;
+    /// <summary>Pause menu, typing, dance wheel or loading screen. The lobby itself does not count.</summary>
+    public static bool MenuOpen =>
+        PauseMenuUI.IsOpen || LobbyUI.UsesKeys || (Instance != null && Instance.loadingVisible);
 
     async void Awake()
     {

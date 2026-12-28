@@ -20,6 +20,16 @@ public class HausLichter : MonoBehaviour
     [Tooltip("Gesamthelligkeit aller Lampen im Haus.")]
     [Range(0f, 3f)] public float helligkeit = 1f;
 
+    [Header("Stromausfall")]
+    [Tooltip("Lampen mit einem dieser Woerter im Namen brauchen keinen Strom: Mond, Kerzen, Feuer.")]
+    public string[] ohneStrom = { "Moon", "SkyFill", "Candle", "Fire", "Furnace", "Coal", "Oil", "Lantern", "Laterne", "TeaLight", "GlassGlow", "B_Wine_Table" };
+    [Tooltip("Leuchtende Materialien, die ohne Strom weiter leuchten.")]
+    public string[] gluehtOhneStrom = { "Ember", "Flame", "flame", "StainedGlass", "RedString" };
+    [Tooltip("So viel vom Grundlicht bleibt, wenn der Strom weg ist.")]
+    [Range(0f, 1f)] public float restlicht = 0.12f;
+    public AudioClip flackerTon;
+    public AudioClip stromausfallTon;
+
     public List<Light> lampen = new List<Light>();
     public List<float> staerken = new List<float>();
 
@@ -27,6 +37,15 @@ public class HausLichter : MonoBehaviour
     private float[] wertung = new float[0];
     private bool[] aktiv = new bool[0];
     private float naechsterCheck;
+    private bool[] brennt;
+    private bool stromWeg;
+    private bool dunkel;
+    private bool gluehen = true;
+    private Color grundlicht;
+    private float spiegelung;
+    private AudioSource ton;
+    private readonly List<(Renderer r, int nr)> leuchtend = new List<(Renderer, int)>();
+    private static readonly int Leuchten = Shader.PropertyToID("emissiveFactor");
 
     private void OnEnable()
     {
@@ -59,6 +78,26 @@ public class HausLichter : MonoBehaviour
     {
         if (!Application.isPlaying) return;
 
+        bool weg = MatchManager.Instance != null && MatchManager.Instance.PowerOut;
+        bool jetztDunkel = weg && MatchManager.Instance.IsDark;
+        if (weg != stromWeg)
+        {
+            stromWeg = weg;
+            naechsterCheck = 0f;
+            Spiele(weg ? flackerTon : null);
+        }
+        if (jetztDunkel != dunkel)
+        {
+            dunkel = jetztDunkel;
+            naechsterCheck = 0f;
+            if (dunkel) Spiele(stromausfallTon);
+            if (grundlicht == default) (grundlicht, spiegelung) = (RenderSettings.ambientLight, RenderSettings.reflectionIntensity);
+            RenderSettings.ambientLight = dunkel ? grundlicht * restlicht : grundlicht;
+            RenderSettings.reflectionIntensity = dunkel ? spiegelung * restlicht : spiegelung;
+        }
+        bool flackert = stromWeg && !dunkel;
+        Gluehen(!stromWeg || (flackert && Mathf.PerlinNoise(Time.time * 18f, 0f) > 0.5f));
+
         if (Time.unscaledTime >= naechsterCheck)
         {
             naechsterCheck = Time.unscaledTime + 0.2f;
@@ -73,6 +112,13 @@ public class HausLichter : MonoBehaviour
             Light l = lampen[i];
             if (l == null) continue;
             float voll = staerken[i] * helligkeit;
+            if (stromWeg && !Brennt(i))
+            {
+                // Erst unruhig flackern, dann aus
+                l.intensity = flackert && aktiv[i] ? voll * (Mathf.PerlinNoise(Time.time * 18f, i * 7.3f) > 0.5f ? 0.8f : 0.05f) : 0f;
+                l.enabled = l.intensity > 0.001f;
+                continue;
+            }
             l.intensity = Mathf.MoveTowards(l.intensity, aktiv[i] ? voll : 0f, voll * schritt);
             l.enabled = l.intensity > 0.001f;
         }
@@ -90,6 +136,46 @@ public class HausLichter : MonoBehaviour
         }
     }
 
+    private void Spiele(AudioClip clip)
+    {
+        if (ton == null) ton = gameObject.AddComponent<AudioSource>();
+        ton.Stop();
+        if (clip != null) ton.PlayOneShot(clip);
+    }
+
+    /// <summary>Gluehbirnen, Roehren und Bildschirme im Haus an oder aus.</summary>
+    private void Gluehen(bool an)
+    {
+        if (an == gluehen) return;
+        gluehen = an;
+        if (leuchtend.Count == 0)
+        {
+            foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                Material[] stoffe = r.sharedMaterials;
+                for (int i = 0; i < stoffe.Length; i++)
+                    if (stoffe[i] != null && stoffe[i].HasProperty(Leuchten) && stoffe[i].GetColor(Leuchten).maxColorComponent > 0.01f &&
+                        !System.Array.Exists(gluehtOhneStrom, wort => stoffe[i].name.Contains(wort))) leuchtend.Add((r, i));
+            }
+        }
+        var aus = new MaterialPropertyBlock();
+        aus.SetColor(Leuchten, Color.black);
+        foreach ((Renderer r, int nr) in leuchtend)
+            if (r != null) r.SetPropertyBlock(an ? null : aus, nr);
+    }
+
+    /// <summary>Leuchtet diese Lampe auch ohne Strom?</summary>
+    private bool Brennt(int i)
+    {
+        if (brennt == null || brennt.Length != lampen.Count)
+        {
+            brennt = new bool[lampen.Count];
+            for (int k = 0; k < brennt.Length; k++)
+                brennt[k] = lampen[k] != null && System.Array.Exists(ohneStrom, wort => lampen[k].name.Contains(wort));
+        }
+        return brennt[i];
+    }
+
     private void Auswaehlen(Vector3 position)
     {
         int n = lampen.Count;
@@ -105,6 +191,7 @@ public class HausLichter : MonoBehaviour
             bool vorher = aktiv[i];
             aktiv[i] = false;
             if (lampen[i] == null) continue;
+            if (dunkel && !Brennt(i)) continue; // macht Platz fuer Kerzen und Mondlicht
 
             Vector3 d = lampen[i].transform.position - position;
             d.y *= 3f; // andere Etagen zaehlen als weiter weg

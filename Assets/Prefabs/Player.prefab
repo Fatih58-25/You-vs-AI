@@ -471,6 +471,7 @@ GameObject:
   - component: {fileID: -1421469410726551236}
   - component: {fileID: 5444625466570808183}
   - component: {fileID: -4739727157496997669}
+  - component: {fileID: 9111417088932993196}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -568,7 +569,6 @@ MonoBehaviour:
   gravity: -15
   sprintMode: 0
   enableCrouch: 1
-  crouchKey: 99
   standingHeight: 2
   crouchingHeight: 1.15
   crouchTransitionSpeed: 8
@@ -655,7 +655,6 @@ MonoBehaviour:
   interactableMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  interactKey: 101
   hintCircleSize: 52
   keySquareSize: 54
   smallCircleSize: 28
@@ -679,8 +678,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InventoryManager
   ShowTopMostFoldoutHeaderGroup: 1
-  toggleKey: 9
-  moveKey: 109
   slotSize: 84
   slotSpacing: 8
   quickSlotSize: 76
@@ -759,17 +756,12 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   flashlightLight: {fileID: 7037997568619606425}
   flashlightModel: {fileID: 6679866559794498064}
-  toggleKey: 102
-  reloadKey: 114
   maxBattery: 100
   drainDurationSeconds: 150
   lowBatteryThreshold: 0.25
   baseIntensity: 3.2
   minLowIntensityFactor: 0.35
   flickerSpeed: 14
-  enableSway: 1
-  swayAmount: 0.015
-  swaySmooth: 8
   IsOnNetwork:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -785,6 +777,32 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+--- !u!114 &9111417088932993196
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777131994096062207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7400a63156a1a1a4aa1bf25a3a259499, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCharacter
+  ShowTopMostFoldoutHeaderGroup: 1
+  placeholder: {fileID: 742785026320793428}
+  view: {fileID: 7340430404105825}
+  walkPace: 1.6785587
+  runPace: 4.419848
+  injuredPace: 1.6186354
+  sneakPace: 2.728103
+  runFrom: 4.5
+  blendSeconds: 0.2
+  danceSeconds: 10
+  flashlightInHandScale: 0.6
+  eyes: {x: 0, y: 0.09, z: 0.1}
+  thirdPersonDistance: 2.4
+  thirdPersonShoulder: 0.35
 --- !u!1 &2843350857811371565
 GameObject:
   m_ObjectHideFlags: 0

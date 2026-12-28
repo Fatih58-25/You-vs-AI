@@ -45,13 +45,15 @@ public class WorldItem : NetworkBehaviour, IInteractable
         }
     }
 
-              public void ConsumeOnServer()
+  /// <summary>False if someone else was faster.</summary>
+  public bool ConsumeOnServer()
   {
-      if (!IsServer || isCollected) return;
+      if (!IsServer || isCollected) return false;
 
       isCollected = true;
       StartCoroutine(DespawnAfterHide());
       HideObjectClientRpc();
+      return true;
   }
 
     private System.Collections.IEnumerator DespawnAfterHide()

@@ -120,6 +120,12 @@ public class PlayerStats : NetworkBehaviour
         ModifyHealthServerRpc(amount);
     }
 
+    /// <summary>Server only: full health again, for a new match or back in the lobby.</summary>
+    public void ResetHealth()
+    {
+        if (IsServer) CurrentHealth.Value = maxHealth;
+    }
+
     public bool ConsumeStamina(float amount)
     {
         if (CurrentStamina < amount) return false;

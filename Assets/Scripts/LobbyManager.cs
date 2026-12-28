@@ -1,13 +1,11 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Who is in the lobby, which character everyone picked and who is ready. Also chat and dances.
+/// Who is in the lobby, which character everyone picked and who is ready. Also the chat.
 /// The server decides, lives on the MatchManager object.
 /// </summary>
 public class LobbyManager : NetworkBehaviour
@@ -39,8 +37,7 @@ public class LobbyManager : NetworkBehaviour
         public string name;
         [Tooltip("Picture on the card. Empty = red placeholder square.")]
         public Sprite portrait;
-        [Tooltip("Tints the player capsule until the real models are in.")]
-        public Color color = Color.white;
+        public GameObject model;
     }
 
     public Character[] characters = new Character[0];
@@ -50,8 +47,6 @@ public class LobbyManager : NetworkBehaviour
     public event Action<ulong, string> ChatReceived;
 
     private NetworkList<Player> players;
-    private readonly Dictionary<ulong, Coroutine> dances = new Dictionary<ulong, Coroutine>();
-    private float nextLookUpdate;
 
     void Awake()
     {
@@ -78,13 +73,6 @@ public class LobbyManager : NetworkBehaviour
     {
         players.OnListChanged -= OnPlayersChanged;
         if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientLeft;
-    }
-
-    void Update()
-    {
-        if (!IsSpawned || Time.time < nextLookUpdate) return;
-        nextLookUpdate = Time.time + 0.5f;
-        ApplyLooks();
     }
 
     // --- Reading ---
@@ -123,7 +111,6 @@ public class LobbyManager : NetworkBehaviour
 
     public void SelectCharacter(int character) => SelectServerRpc(character);
     public void SetReady(bool ready) => ReadyServerRpc(ready);
-    public void Dance(int dance) => DanceServerRpc(dance);
 
     public void SendChat(string message)
     {
@@ -175,17 +162,13 @@ public class LobbyManager : NetworkBehaviour
     [ServerRpc(RequireOwnership = false)]
     private void ChatServerRpc(string message, ServerRpcParams rpc = default)
     {
-        if (message.Length <= 120) ChatClientRpc(rpc.Receive.SenderClientId, message);
+        if (message.Length > 120) return;
+        ChatClientRpc(rpc.Receive.SenderClientId, message);
+        MatchManager.Instance.ReportChatMessage();
     }
 
     [ClientRpc]
     private void ChatClientRpc(ulong clientId, string message) => ChatReceived?.Invoke(clientId, message);
-
-    [ServerRpc(RequireOwnership = false)]
-    private void DanceServerRpc(int dance, ServerRpcParams rpc = default)
-    {
-        DanceClientRpc(rpc.Receive.SenderClientId, dance);
-    }
 
     // --- Server ---
 
@@ -238,72 +221,5 @@ public class LobbyManager : NetworkBehaviour
         }
     }
 
-    // --- Looks, until the real character models are in ---
-
-    private void OnPlayersChanged(NetworkListEvent<Player> change)
-    {
-        Changed?.Invoke();
-        ApplyLooks();
-    }
-
-    private void ApplyLooks()
-    {
-        foreach (NetworkObject netObj in NetworkManager.SpawnManager.SpawnedObjectsList)
-        {
-            if (netObj == null || !netObj.IsPlayerObject || !TryGet(netObj.OwnerClientId, out Player player)) continue;
-            Transform body = netObj.transform.Find("Capsule");
-            if (body == null || player.character < 0 || player.character >= characters.Length) continue;
-            Renderer bodyRenderer = body.GetComponent<Renderer>();
-            if (bodyRenderer != null) bodyRenderer.material.color = characters[player.character].color;
-        }
-    }
-
-    [ClientRpc]
-    private void DanceClientRpc(ulong clientId, int dance)
-    {
-        foreach (NetworkObject netObj in NetworkManager.SpawnManager.SpawnedObjectsList)
-        {
-            if (netObj == null || !netObj.IsPlayerObject || netObj.OwnerClientId != clientId) continue;
-            Transform body = netObj.transform.Find("Capsule");
-            if (body == null) return;
-            if (dances.ContainsKey(clientId)) return; // still dancing
-            dances[clientId] = StartCoroutine(DanceRoutine(clientId, body, netObj.transform, dance));
-            return;
-        }
-    }
-
-    /// <summary>Placeholder moves for the capsule. Will be replaced by the Mixamo animations.</summary>
-    private IEnumerator DanceRoutine(ulong clientId, Transform body, Transform player, int dance)
-    {
-        Vector3 position = body.localPosition;
-        Quaternion rotation = body.localRotation;
-        Vector3 start = player.position;
-
-        for (float t = 0f; t < 4f; t += Time.deltaTime)
-        {
-            if (body == null) break;
-            if ((player.position - start).sqrMagnitude > 0.1f) break; // walking away stops the dance
-
-            float beat = t * Mathf.PI * 4f;
-            float bounce = Mathf.Abs(Mathf.Sin(beat * 0.5f)) * 0.12f;
-            float side = Mathf.Sin(beat * 0.5f);
-            Quaternion move = dance switch
-            {
-                0 => Quaternion.Euler(0f, side * 35f, side * 8f),
-                1 => Quaternion.Euler(Mathf.Abs(side) * 14f, side * 20f, 0f),
-                2 => Quaternion.Euler(0f, t * 360f, 0f),
-                _ => Quaternion.Euler(0f, side * 15f, side * 18f)
-            };
-            body.localPosition = position + Vector3.up * bounce;
-            body.localRotation = move * rotation;
-            yield return null;
-        }
-
-        if (body != null)
-        {
-            body.localPosition = position;
-            body.localRotation = rotation;
-        }
-        dances.Remove(clientId);
-    }
+    private void OnPlayersChanged(NetworkListEvent<Player> change) => Changed?.Invoke();
 }

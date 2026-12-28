@@ -498,6 +498,14 @@ public class InventoryManager : NetworkBehaviour
         CleanupPreview();
     }
 
+    /// <summary>Empty bag, for a new match.</summary>
+    public void ClearAll()
+    {
+        if (isPlacingPickup) CancelPendingPickup();
+        foreach (InventorySlot slot in slots) slot.Clear();
+        SelectedSlotIndex = -1;
+    }
+
     private void CancelPendingPickup()
     {
         pendingItem = null;
@@ -633,7 +641,8 @@ public class InventoryManager : NetworkBehaviour
             WorldItem wi = netObj.GetComponent<WorldItem>();
             if (wi != null)
             {
-                wi.ConsumeOnServer();
+                if (wi.ConsumeOnServer() && MatchManager.Instance != null)
+                    MatchManager.Instance.ReportFound(OwnerClientId, wi.ItemData.itemType);
             }
         }
     }

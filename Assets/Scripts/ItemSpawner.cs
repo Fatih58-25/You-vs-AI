@@ -49,6 +49,8 @@ public class ItemSpawner : NetworkBehaviour
         {
             GameObject go = Instantiate(p.entry.prefab, p.position, p.rotation);
             go.GetComponent<NetworkObject>().Spawn(true);
+            // For testing: click the line in the console and the item lights up in the hierarchy
+            Debug.Log($"[Items] {p.entry.prefab.name}: {roomNames[p.room]} {p.position:F1}", go);
         }
     }
 

@@ -339,7 +339,7 @@ public static class MenueEinbauen
 
         // Tasten, zwei Spalten in der Reihenfolge von GameKey
         RectTransform tasten = Innen(Kasten("KeysPage", seite), 48, 116, 481, 370);
-        string[] texte = { "forward", "back", "left", "right", "sprint", "crouch", "interact", "bag", "move item", "flashlight", "change battery", "chat", "dance moves" };
+        string[] texte = { "forward", "back", "left", "right", "sprint", "crouch", "interact", "bag", "move item", "flashlight", "change battery", "chat", "dance moves", "camera" };
         var tastenKnoepfe = new Button[texte.Length];
         for (int i = 0; i < texte.Length; i++)
         {
@@ -491,28 +491,24 @@ public static class MenueEinbauen
         MatchManager match = szene.GetRootGameObjects().Select(g => g.GetComponent<MatchManager>()).First(m => m != null);
         LobbyManager lobby = match.GetComponent<LobbyManager>();
         if (lobby == null) lobby = match.gameObject.AddComponent<LobbyManager>();
-        if (lobby.characters.Length == 0)
-        {
-            string[] farben = { "#c0392b", "#d9782d", "#e0b52e", "#5fa84a", "#2f8f83", "#3c78b4", "#5a4fb0", "#9a4aa8", "#c4577f", "#8a8f98" };
-            lobby.characters = farben.Select((h, i) => new LobbyManager.Character { name = $"Character {i + 1}", color = Hex(h) }).ToArray();
-        }
+        if (lobby.characters.Length == 0) Schreibe("Noch keine Figuren: Tools > Game > Charaktere 2 einbauen");
         EditorUtility.SetDirty(lobby);
 
         RectTransform wand = Leinwand("LobbyUI", null, new Vector2(1440, 1024), 10, out GameObject go);
         RectTransform alles = Fuellen(Kasten("Root", wand));
         RectTransform w = Fuellen(Kasten("LobbyOnly", alles));
 
-        // Karten, zwei Spalten mit je fuenf
+        // Karten, zwei Spalten mit je sechs
         var karten = new List<LobbyUI.Card>();
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 12; i++)
         {
-            float x = i % 2 == 0 ? 1047 : 1216, y = 126 + i / 2 * 163;
+            float x = i % 2 == 0 ? 1047 : 1216, y = 36 + i / 2 * 154;
             Image kasten = Flaeche($"Card {i + 1}", w, Color.white);
             Setze(kasten.rectTransform, x, y, 120, 120, Rechts);
             var k = new LobbyUI.Card { button = Klick(kasten) };
             Transform e = kasten.transform;
             k.portrait = Flaeche("Portrait", e, Rot);
-            Innen(k.portrait.rectTransform, 29, 33, 62, 53);
+            Innen(k.portrait.rectTransform, 9, 9, 102, 102);
             k.portrait.preserveAspect = true;
             k.frame = Flaeche("Frame", e, Color.white, "CardFrame");
             Innen(k.frame.rectTransform, -4, -4, 128.5f, 129f);

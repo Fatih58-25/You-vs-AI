@@ -157,6 +157,37 @@ public static class HausEinbauen
             else { mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh; netz++; }
         }
         Schreibe($"Collider: {netz} Mesh, {kasten} Box, {ohne} ohne");
+        StoffEntschaerfen(haus.transform);
+    }
+
+    // In Faltenwurf und offenen Huellen klemmt der Spieler fest: von aussen kommt er hinein, von innen ist es zu
+    private static readonly Regex Stoff = new Regex(@"DropCloth|Drape|Blanket|Quilt|Tarp|Towel|Tablecloth", RegexOptions.IgnoreCase);
+    private static readonly Regex Huelle = new Regex(@"_Bride|_Form_|Shrouded|Easel|Mannequin|Dummy", RegexOptions.IgnoreCase);
+
+    /// <summary>Flache Sachen auf dem Boden und haengender Stoff bekommen keinen Collider, Kleiderpuppen und Staffeleien eine glatte Huelle.
+    /// Was ueber Kopfhoehe haengt (Lampenschirme!) bekommt auch keinen: beim Stufensteigen stiess der Kopf hinein und klemmte.</summary>
+    private static void StoffEntschaerfen(Transform haus)
+    {
+        foreach (MeshFilter stein in haus.GetComponentsInChildren<MeshFilter>(true).Where(m => m.name.StartsWith("Garden_Rock") && m.GetComponent<UnityEngine.Collider>() == null))
+            stein.gameObject.AddComponent<MeshCollider>().sharedMesh = stein.sharedMesh;
+        foreach (MeshCollider c in haus.GetComponentsInChildren<MeshCollider>(true))
+        {
+            string n = c.name; Vector3 g = c.GetComponent<Renderer>().bounds.size;
+            if (Bau.IsMatch(n) || c.convex) continue;
+            float unten = c.GetComponent<Renderer>().bounds.min.y - haus.position.y, boden = new[] { 3.4f, 0f, -3.4f, -5f }.FirstOrDefault(h => unten > h - 0.1f);
+            if (!n.StartsWith("Garden_") && unten - boden > 1.85f && Mathf.Max(g.x, g.z) < 3f) { Schreibe($"  haengt ueber Kopf: {n} {unten - boden:F2} m"); UnityEngine.Object.DestroyImmediate(c); }
+            else if (g.y < 0.08f || Stoff.IsMatch(n)) { Schreibe($"  ohne Collider: {n} {g:F2}"); UnityEngine.Object.DestroyImmediate(c); }
+            else if (Huelle.IsMatch(n) && Mathf.Max(g.x, g.z) < 2f) { Schreibe($"  glatte Huelle: {n} {g:F2}"); c.convex = true; EditorUtility.SetDirty(c); }
+        }
+    }
+
+    [MenuItem("Tools/Game/Collider nachbessern")]
+    private static void Nachbessern()
+    {
+        log = new StringBuilder(); Schreibe("Nachbessern " + DateTime.Now);
+        EditorSceneManager.SaveOpenScenes(); Scene s = EditorSceneManager.OpenScene(Szene, OpenSceneMode.Single);
+        StoffEntschaerfen(GameObject.Find("Game_area1").transform);
+        EditorSceneManager.MarkSceneDirty(s); Schreibe("Gespeichert: " + EditorSceneManager.SaveScene(s)); Schreibe("FERTIG");
     }
 
     private static void Lichter(LichtListe daten, Transform haus, Dictionary<string, Transform> teile, Scene szene)
@@ -749,6 +780,77 @@ public static class HausEinbauen
             foreach ((Transform t, Quaternion q) in tueren) t.rotation = q;
             foreach (GameObject go in temp) if (go != null) UnityEngine.Object.DestroyImmediate(go);
         }
+    }
+
+    /// <summary>Laeuft wie ein Spieler von ueberall in alle Richtungen und prueft, ob man danach wieder wegkommt. Rechnet in kleinen Scheiben, Unity bleibt bedienbar.</summary>
+    [MenuItem("Tools/Game/Haus begehen (Haengenbleiben)")]
+    private static void HaengenTest()
+    {
+        log = new StringBuilder(); Schreibe("Haengen-Test " + DateTime.Now);
+        EditorSceneManager.SaveOpenScenes(); EditorSceneManager.OpenScene(Szene, OpenSceneMode.Single);
+        Schreibe("Szene offen " + DateTime.Now);
+        var aus = new List<UnityEngine.Collider>(); var figur = new GameObject("_TestFigur") { hideFlags = HideFlags.HideAndDontSave };
+        System.Collections.IEnumerator lauf = Haengen(figur, aus); double ende = EditorApplication.timeSinceStartup + 900;
+        void Runde()
+        {
+            var uhr = System.Diagnostics.Stopwatch.StartNew(); bool weiter = true;
+            try { while (weiter && uhr.ElapsedMilliseconds < 60) weiter = lauf.MoveNext(); }
+            catch (Exception e) { Schreibe("FEHLER: " + e); weiter = false; }
+            if (weiter && EditorApplication.timeSinceStartup < ende && !EditorApplication.isPlayingOrWillChangePlaymode) return;
+            EditorApplication.update -= Runde;
+            foreach (UnityEngine.Collider c in aus) if (c != null) c.enabled = true;
+            if (figur != null) UnityEngine.Object.DestroyImmediate(figur);
+            Schreibe("ENDE");
+        }
+        EditorApplication.update += Runde;
+    }
+
+    private static System.Collections.IEnumerator Haengen(GameObject figur, List<UnityEngine.Collider> aus)
+    {
+        Transform haus = GameObject.Find("Game_area1").transform;
+        foreach (UnityEngine.Collider c in haus.GetComponentsInChildren<UnityEngine.Collider>()) if (Tuerblatt.IsMatch(c.name) && c.enabled) { c.enabled = false; aus.Add(c); }
+        CharacterController cc = figur.AddComponent<CharacterController>();
+        cc.height = 2f; cc.radius = 0.3f; cc.skinWidth = 0.03f; cc.stepOffset = 0.3f; cc.slopeLimit = 45f; cc.minMoveDistance = 0.001f;
+        Physics.SyncTransforms();
+        int zuege = 0; var uhr = System.Diagnostics.Stopwatch.StartNew();
+        void Setze(Vector3 o) { cc.enabled = false; figur.transform.position = o; cc.enabled = true; }
+        void Schritt(Vector3 r, float weit) { cc.Move(r * weit); cc.Move(Vector3.down * 0.05f); zuege += 2; }
+        Vector3 R(int k, int n) => new Vector3(Mathf.Cos(k * 2 * Mathf.PI / n), 0, Mathf.Sin(k * 2 * Mathf.PI / n));
+        var fest = new Dictionary<string, (int n, Vector3 wo)>(); int start = 0, gesamt = 0;
+        var raeume = ItemRaeume.OrderBy(r => r.Item1 == "Ankleide" ? 0 : r.Item1 == "Atelier" ? 1 : 2).ToList(); raeume.Add(("Startflur", 18.4f, -20, 21.6f, 0, 0)); raeume.Add(("Kammern rechts", 21.8f, -20, 26.2f, -3.6f, 0)); raeume.Add(("Kammern links", 13.8f, -20, 18.2f, -3.6f, 0)); raeume.Add(("Fluchthalle", 13.6f, -20, 26.4f, -0.2f, -5));
+        foreach ((string name, float x0, float y0, float x1, float y1, float h) in raeume)
+        {
+            int imRaum = 0;
+            for (float x = x0 + 0.4f; x < x1 - 0.3f; x += 0.3f)
+                for (float y = y0 + 0.4f; y < y1 - 0.3f; y += 0.3f)
+                {
+                    Vector3 o = haus.TransformPoint(Um(x, y, h)) + Vector3.up * 1.06f;
+                    if (Physics.CheckCapsule(o + Vector3.up * 0.7f, o - Vector3.up * 0.68f, 0.31f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    start++;
+                    for (int k = 0; k < 12; k++)
+                    {
+                        Setze(o); Vector3 r = R(k, 12), letzte = o; int still = 0;
+                        for (int s = 0; s < 22 && still < 3; s++) { Schritt(r, 0.083f); if ((figur.transform.position - letzte).magnitude < 0.015f) still++; else still = 0; letzte = figur.transform.position; }
+                        yield return null;
+                        if (still < 3) continue;
+                        Vector3 da = figur.transform.position; float weg = 0f;
+                        for (int f = 0; f < 16 && weg < 0.45f; f++)
+                        {
+                            Setze(da); Vector3 q = R(f * 7 + 6 + k * 16 / 12, 16); // erst zurueck, dann der Rest
+                            for (int s = 0; s < 12 && weg < 0.45f; s++) { Schritt(q, 0.083f); Vector3 d = figur.transform.position - da; d.y = 0; weg = Mathf.Max(weg, d.magnitude); }
+                        }
+                        if (weg >= 0.45f) continue;
+                        imRaum++; gesamt++;
+                        string an = string.Join(" + ", Physics.OverlapCapsule(da + Vector3.up * 0.7f, da - Vector3.up * 0.72f, 0.36f, ~0, QueryTriggerInteraction.Ignore).Where(c => c != cc && !c.name.EndsWith("_Floor")).Select(c => $"{c.name}({(c is MeshCollider ? "Mesh" : "Box")})").Distinct().OrderBy(s => s));
+                        string key = name + ": " + an; Vector3 l = haus.InverseTransformPoint(da);
+                        fest[key] = (fest.TryGetValue(key, out var alt) ? alt.n + 1 : 1, new Vector3(-l.x, -l.z, weg));
+                    }
+                }
+            Schreibe($"{name}: {imRaum} mal fest ({zuege} Schritte, {uhr.Elapsed.TotalSeconds:F0}s)");
+        }
+        Schreibe($"{start} Startpunkte, {gesamt} mal fest");
+        foreach (var e in fest.OrderByDescending(e => e.Value.n)) Schreibe($"{e.Value.n,4}x {e.Key}  bei x={e.Value.wo.x:F2} y={e.Value.wo.y:F2}, kommt {e.Value.wo.z:F2} m weit");
+        Schreibe("FERTIG");
     }
 
     [MenuItem("Tools/Game/Haus begehen (Collider-Test)")]

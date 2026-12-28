@@ -121,6 +121,17 @@ public class DisplaySettings : MonoBehaviour
         shadowStyle.normal.textColor = new Color(0f, 0f, 0f, 0.7f);
         GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), text, shadowStyle);
         GUI.Label(rect, text, fpsStyle);
+
+        // For testing: own position on the floor, the same numbers as for the items in the console
+        if (!(Application.isEditor || Debug.isDebugBuild) || FPSController.LocalInstance == null || LobbyUI.IsVisible) return;
+        Vector3 feet = FPSController.LocalInstance.transform.position + Vector3.down;
+        string place = $"{RoomMusic.CurrentRoom} {feet.ToString("F1")}";
+        Vector2 placeSize = fpsStyle.CalcSize(new GUIContent(place));
+        bool left = counterPosition == CounterCorner.TopLeft || counterPosition == CounterCorner.BottomLeft;
+        bool top = counterPosition == CounterCorner.TopLeft || counterPosition == CounterCorner.TopRight;
+        Rect placeRect = new Rect(left ? pad : Screen.width - placeSize.x - pad, top ? rect.yMax : rect.y - placeSize.y - 4f, placeSize.x + 8f, placeSize.y + 4f);
+        GUI.Label(new Rect(placeRect.x + 1f, placeRect.y + 1f, placeRect.width, placeRect.height), place, shadowStyle);
+        GUI.Label(placeRect, place, fpsStyle);
     }
 
     public void ApplyDisplaySettings()

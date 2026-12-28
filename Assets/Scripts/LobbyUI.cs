@@ -166,7 +166,7 @@ public class LobbyUI : MonoBehaviour
         hintText.enabled = !BagOpen && !PauseMenuUI.IsOpen;
         string common = $"[{Keys.Label(GameKey.Chat)}] chat   [{Keys.Label(GameKey.Dance)}] dance moves   [esc] menu";
         hintText.text = IsVisible
-            ? $"[right mouse] look   {common}"
+            ? $"[right mouse] look   [{Keys.Label(GameKey.View)}] camera   {common}"
             : $"[{Keys.Label(GameKey.Bag)}] bag   [{Keys.Label(GameKey.Flashlight)}] flashlight   {common}";
     }
 
@@ -382,7 +382,7 @@ public class LobbyUI : MonoBehaviour
         }
         else if (hovered >= 0 && (clicked || heldAndReleased))
         {
-            lobby.Dance(hovered);
+            if (PlayerCharacter.Local != null) PlayerCharacter.Local.Dance(hovered);
             CloseWheel();
         }
         else if ((clicked && center) || heldAndReleased || Keys.Down(GameKey.Dance))

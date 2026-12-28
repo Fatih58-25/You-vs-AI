@@ -21,11 +21,6 @@ public class FlashlightController : NetworkBehaviour
     [SerializeField] private float minLowIntensityFactor = 0.35f;
     [SerializeField] private float flickerSpeed = 14f;
 
-    [Header("Sway (Opsiyonel Model)")]
-    [SerializeField] private bool enableSway = true;
-    [SerializeField] private float swayAmount = 0.015f;
-    [SerializeField] private float swaySmooth = 8f;
-
     public NetworkVariable<bool> IsOnNetwork = new NetworkVariable<bool>(
         false,
         NetworkVariableReadPermission.Everyone,
@@ -45,12 +40,13 @@ public class FlashlightController : NetworkBehaviour
     );
 
     public bool IsOn => IsOnNetwork.Value;
+    public Transform Model => flashlightModel.transform;
+    public Transform LightTransform => flashlightLight.transform;
     public float BatteryPercent => Mathf.Clamp01(currentBattery / maxBattery);
     public bool IsLowBattery => IsOwner ? (BatteryPercent <= lowBatteryThreshold) : IsLowBatteryNetwork.Value;
 
     private float currentBattery;
     private float flickerSeed;
-    private Vector3 defaultModelLocalPos;
     private InventoryManager inventory;
     private GUIStyle promptStyle;
 
@@ -58,9 +54,6 @@ public class FlashlightController : NetworkBehaviour
     {
         flickerSeed = Random.Range(0f, 100f);
         currentBattery = maxBattery;
-
-        if (flashlightModel != null)
-            defaultModelLocalPos = flashlightModel.transform.localPosition;
 
         IsOnNetwork.OnValueChanged += OnFlashlightStateChanged;
         HasFlashlightNetwork.OnValueChanged += OnHasFlashlightChanged;
@@ -186,15 +179,6 @@ public class FlashlightController : NetworkBehaviour
         if (isLowNow != IsLowBatteryNetwork.Value)
         {
             SetLowBatteryServerRpc(isLowNow);
-        }
-
-        // Opsiyonel: elde duran fener modeli için hafif gecikmeli dönüş (sway)
-        if (enableSway && flashlightModel != null && flashlightModel.activeSelf && !inventory.IsOpen)
-        {
-            float mx = Mathf.Clamp(Input.GetAxis("Mouse X"), -2f, 2f);
-            float my = Mathf.Clamp(Input.GetAxis("Mouse Y"), -2f, 2f);
-            Vector3 targetPos = defaultModelLocalPos + new Vector3(-mx * swayAmount, -my * swayAmount, 0f);
-            flashlightModel.transform.localPosition = Vector3.Lerp(flashlightModel.transform.localPosition, targetPos, Time.deltaTime * swaySmooth);
         }
     }
 

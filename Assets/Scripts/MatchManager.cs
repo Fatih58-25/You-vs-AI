@@ -34,6 +34,20 @@ public class MatchManager : NetworkBehaviour
     [Header("Match Configuration")]
     [SerializeField] private MatchSettings settings = new MatchSettings();
 
+    [Header("Power Cut")]
+    [Tooltip("Everyone has to find each of these once before the power goes out.")]
+    [SerializeField] private ItemType[] itemsForPowerCut = { ItemType.Flashlight, ItemType.Key, ItemType.Battery };
+    [Tooltip("Chat messages during the match, from all players together. 0 while testing, planned are 5.")]
+    [SerializeField] [Min(0)] private int messagesForPowerCut = 0;
+    [Tooltip("The lamps flicker this long before it is dark and the monsters break out.")]
+    [SerializeField] private float flickerSeconds = 10f;
+    private float powerOutSince;
+
+    // Server only, starts again with every match
+    private readonly Dictionary<ulong, HashSet<ItemType>> found = new Dictionary<ulong, HashSet<ItemType>>();
+    private int chatMessages;
+    private bool powerCutDone;
+
     [Header("Spawn Points")]
     [Tooltip("Place empty GameObjects in your lobby area.")]
     [SerializeField] private Transform[] lobbySpawnPoints;
@@ -53,7 +67,17 @@ public class MatchManager : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    private readonly NetworkVariable<bool> powerOut = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
     public MatchState CurrentState => currentState.Value;
+    /// <summary>The power has failed: first the lamps flicker, then it is dark.</summary>
+    public bool PowerOut => powerOut.Value;
+    /// <summary>The flickering is over: lamps off, monsters out of their cages, generator broken.</summary>
+    public bool IsDark => powerOut.Value && Time.time - powerOutSince >= flickerSeconds;
     public float CountdownTimer => countdownTimer.Value;
     public MatchSettings Settings => settings;
 
@@ -77,6 +101,7 @@ public class MatchManager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        powerOut.OnValueChanged += OnPowerChanged;
         if (IsServer)
         {
             NetworkManager.Singleton.ConnectionApprovalCallback += ApprovalCheck;
@@ -89,6 +114,7 @@ public class MatchManager : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        powerOut.OnValueChanged -= OnPowerChanged;
         if (IsServer && NetworkManager.Singleton != null)
         {
             NetworkManager.Singleton.ConnectionApprovalCallback -= ApprovalCheck;
@@ -165,6 +191,10 @@ public class MatchManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        // For testing: P switches the power off and on (host, only while developing)
+        if ((Application.isEditor || Debug.isDebugBuild) && Input.GetKeyDown(KeyCode.P) && !GameFlow.InputBlocked)
+            SetPowerOut(!PowerOut);
+
         if (currentState.Value == MatchState.Countdown)
         {
             countdownTimer.Value -= Time.deltaTime;
@@ -209,10 +239,73 @@ public class MatchManager : NetworkBehaviour
         StartCoroutine(ReturnToLobbySequence());
     }
 
+    /// <summary>Server only, and only during a match.</summary>
+    public void SetPowerOut(bool off)
+    {
+        if (IsServer && currentState.Value == MatchState.Playing) powerOut.Value = off;
+    }
+
+    private void OnPowerChanged(bool before, bool now) => powerOutSince = Time.time;
+
+    /// <summary>Someone has finished the generator.</summary>
+    [ServerRpc(RequireOwnership = false)]
+    public void RepairPowerServerRpc()
+    {
+        if (IsDark) SetPowerOut(false);
+    }
+
+    // --- What leads to the power cut (server) ---
+
+    /// <summary>A player has picked something up. It still counts after it was used or dropped.</summary>
+    public void ReportFound(ulong clientId, ItemType type)
+    {
+        if (!IsServer || currentState.Value != MatchState.Playing) return;
+        if (!found.TryGetValue(clientId, out HashSet<ItemType> items)) found[clientId] = items = new HashSet<ItemType>();
+        if (items.Add(type) && System.Array.IndexOf(itemsForPowerCut, type) >= 0) CheckPowerCut();
+    }
+
+    public void ReportChatMessage()
+    {
+        if (!IsServer || currentState.Value != MatchState.Playing) return;
+        chatMessages++;
+        CheckPowerCut();
+    }
+
+    private void CheckPowerCut()
+    {
+        if (powerCutDone) return;
+
+        bool everyone = true;
+        int alive = 0;
+        string progress = $"[Power] chat {chatMessages}/{messagesForPowerCut}";
+        foreach (NetworkClient client in NetworkManager.Singleton.ConnectedClientsList)
+        {
+            // The dead cannot search any more, so nobody waits for them
+            if (client.PlayerObject == null || client.PlayerObject.GetComponent<PlayerStats>().IsDead) continue;
+            alive++;
+            found.TryGetValue(client.ClientId, out HashSet<ItemType> items);
+            string missing = "";
+            foreach (ItemType type in itemsForPowerCut)
+                if (items == null || !items.Contains(type)) missing += " " + type;
+            everyone &= missing == "";
+            string playerName = LobbyManager.Instance.TryGet(client.ClientId, out LobbyManager.Player player) ? player.name.ToString() : client.ClientId.ToString();
+            progress += $" | {playerName}: {(missing == "" ? "has everything" : "needs" + missing)}";
+        }
+        Debug.Log(progress);
+
+        if (!everyone || alive == 0 || chatMessages < messagesForPowerCut) return;
+        powerCutDone = true;
+        SetPowerOut(true);
+    }
+
     // --- Server Transition Sequences ---
 
     private IEnumerator StartMatchSequence()
     {
+        powerOut.Value = false;
+        powerCutDone = false;
+        chatMessages = 0;
+        found.Clear();
         currentState.Value = MatchState.Playing;
 
         // 1. Fade all players to black
@@ -267,6 +360,9 @@ public class MatchManager : NetworkBehaviour
         if (ItemSpawner.Instance != null) ItemSpawner.Instance.ClearAll();
 
         if (LobbyManager.Instance != null) LobbyManager.Instance.ClearReady();
+        foreach (NetworkClient client in NetworkManager.Singleton.ConnectedClientsList)
+            if (client.PlayerObject != null) client.PlayerObject.GetComponent<PlayerStats>().ResetHealth();
+        powerOut.Value = false;
         currentState.Value = MatchState.Lobby;
         yield return new WaitForSeconds(settings.blackHoldDuration);
 
@@ -292,6 +388,8 @@ public class MatchManager : NetworkBehaviour
         {
             FPSController.LocalInstance.Teleport(targetPosition, targetRotation);
         }
+        // Nothing is carried over from the last match
+        if (InventoryManager.LocalInstance != null) InventoryManager.LocalInstance.ClearAll();
     }
 
     [ClientRpc]

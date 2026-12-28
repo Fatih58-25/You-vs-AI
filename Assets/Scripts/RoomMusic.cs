@@ -27,6 +27,9 @@ public class RoomMusic : MonoBehaviour
     [Tooltip("The first room also plays in the menu, the last one is 'outside'.")]
     public List<Room> rooms = new List<Room>();
 
+    /// <summary>Name of the room the own player is in.</summary>
+    public static string CurrentRoom { get; private set; } = "";
+
     private readonly AudioSource[] sources = new AudioSource[2];
     private readonly float[] levels = new float[2];
     private readonly Room[] playing = new Room[2];
@@ -54,6 +57,7 @@ public class RoomMusic : MonoBehaviour
         if (rooms.Count == 0) return;
 
         Room room = FindRoom();
+        CurrentRoom = room.name;
         if (room != candidate)
         {
             candidate = room;
