@@ -30,6 +30,9 @@ public class DoorManager : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    private ulong lastAppliedDirections;
+
+
     void Awake()
     {
         Instance = this;
@@ -59,18 +62,21 @@ public class DoorManager : NetworkBehaviour
     }
 
     private void Apply(ulong state, ulong dirs, bool instant)
+{
+    for (int i = 0; i < doors.Length; i++)
     {
-        for (int i = 0; i < doors.Length; i++)
-        {
-            if (doors[i] == null) continue;
-            ulong bit = 1UL << i;
-            bool open = (state & bit) != 0;
-            int dirSign = (dirs & bit) != 0 ? -1 : 1;
+        if (doors[i] == null) continue;
+        ulong bit = 1UL << i;
+        bool open = (state & bit) != 0;
+        int dirSign = (dirs & bit) != 0 ? -1 : 1;
+        bool dirChanged = ((lastAppliedDirections ^ dirs) & bit) != 0;
 
-            if (instant || doors[i].IsOpen != open)
-                doors[i].SetOpen(open, dirSign, instant);
-        }
+        if (instant || doors[i].IsOpen != open || (open && dirChanged))
+            doors[i].SetOpen(open, dirSign, instant);
     }
+    lastAppliedDirections = dirs;
+}
+
 
     public AudioClip GetDoorSound(AudioClip previous)
     {
@@ -210,5 +216,7 @@ public class DoorManager : NetworkBehaviour
         StopAllCoroutines();
         openDoors.Value = 0UL;
         doorDirections.Value = 0UL;
+        lastAppliedDirections = 0UL;
+
     }
 }
