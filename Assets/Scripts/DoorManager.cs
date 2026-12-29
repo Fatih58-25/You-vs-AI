@@ -16,6 +16,8 @@ public class DoorManager : NetworkBehaviour
     [Tooltip("Used by all doors. Add as many as you like, one is picked at random each time.")]
     public AudioClip[] doorSounds = new AudioClip[0];
     [Range(0f, 1f)] public float doorVolume = 0.8f;
+    [Tooltip("When the AI slams all doors at once.")]
+    public AudioClip slamSound;
 
     private readonly NetworkVariable<ulong> openDoors = new NetworkVariable<ulong>(
         0UL,
@@ -166,16 +168,39 @@ public class DoorManager : NetworkBehaviour
             if (IsServer && door != null && door.Chamber == chamber) SetDoor(door.index, open, 1);
     }
 
-    /// <summary>Server only: slams or opens the normal door closest to this place.</summary>
-    public void ToggleNearest(Vector3 place)
+    /// <summary>Server only: every door of the house flies open and shut at once. The start chambers stay as they are.</summary>
+    public void SlamAll()
     {
-        Door best = null;
-        foreach (Door door in doors)
+        if (!IsServer) return;
+        SlamClientRpc();
+        ulong stays = 0UL;
+        for (int i = 0; i < doors.Length; i++) if (doors[i] != null && doors[i].Chamber >= 0) stays |= 1UL << i;
+        openDoors.Value &= stays;
+    }
+
+    [ClientRpc]
+    private void SlamClientRpc() => StartCoroutine(Slam());
+
+    private IEnumerator Slam()
+    {
+        var near = new System.Collections.Generic.List<Door>();
+        for (int i = 0; i < doors.Length; i++)
         {
-            if (door == null || door.locked || door.Chamber >= 0 || Mathf.Abs(door.Middle.y - 1f - place.y) > 1.5f) continue;
-            if (best == null || (door.Middle - place).sqrMagnitude < (best.Middle - place).sqrMagnitude) best = door;
+            if (doors[i] == null || doors[i].locked || doors[i].Chamber >= 0) continue;
+            doors[i].Slam(i % 4 * 0.02f);
+            near.Add(doors[i]);
         }
-        if (IsServer && best != null) SetDoor(best.index, !best.IsOpen, 1);
+        yield return new WaitForSeconds(Door.SlamSeconds);
+        // The whole house shakes, and the closest doors can be heard one by one
+        Camera ears = Camera.main;
+        if (ears == null) yield break;
+        House.PlayEverywhere(slamSound, 0.75f);
+        near.Sort((a, b) => (a.Middle - ears.transform.position).sqrMagnitude.CompareTo((b.Middle - ears.transform.position).sqrMagnitude));
+        for (int i = 0; i < Mathf.Min(4, near.Count); i++)
+        {
+            House.PlayAt(slamSound, near[i].Middle, 1f, 22f);
+            yield return new WaitForSeconds(0.03f);
+        }
     }
 
     private void SetDoor(int index, bool open, int dirSign)

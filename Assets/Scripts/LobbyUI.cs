@@ -13,11 +13,20 @@ public class LobbyUI : MonoBehaviour
         public Button button;
         public Image frame;
         public Image portrait;
-        public Image badge;
-        public Text badgeText;
+        [Tooltip("Dark strip under the picture with the name.")]
+        public Image strip;
         public Image check;
         public Text playerName;
-        public Outline nameOutline;
+    }
+
+    /// <summary>One line in the list of players.</summary>
+    [Serializable]
+    public class Row
+    {
+        public GameObject row;
+        public Image dot;
+        public Text playerName;
+        public Text state;
     }
 
     /// <summary>True while the player is in the lobby, false during a match.</summary>
@@ -33,8 +42,10 @@ public class LobbyUI : MonoBehaviour
     [SerializeField] private GameObject lobbyOnly;
     [SerializeField] private Text hintText;
     [SerializeField] private Card[] cards = new Card[0];
+    [SerializeField] private Row[] rows = new Row[0];
+    [SerializeField] private Text playersText;
     [SerializeField] private Button readyButton;
-    [SerializeField] private Image readyFrame;
+    [SerializeField] private Image readyBox;
     [SerializeField] private Text readyText;
     [SerializeField] private Text infoText;
     [SerializeField] private Text countdownText;
@@ -44,6 +55,8 @@ public class LobbyUI : MonoBehaviour
     [Header("Chat")]
     [SerializeField] private CanvasGroup chat;
     [SerializeField] private RectTransform chatArea;
+    [Tooltip("Grows with the messages while the chat is only shown for a moment.")]
+    [SerializeField] private RectTransform chatBox;
     [SerializeField] private GameObject chatInputRow;
     [SerializeField] private Text chatOwnName;
     [SerializeField] private InputField chatInput;
@@ -55,6 +68,7 @@ public class LobbyUI : MonoBehaviour
     [Header("Dance Wheel")]
     [SerializeField] private GameObject wheel;
     [SerializeField] private RectTransform wheelCenter;
+    [SerializeField] private Image wheelClose;
     [SerializeField] private Image[] wheelSegments = new Image[0];
     [SerializeField] private Image[] wheelIcons = new Image[0];
     [SerializeField] private Text[] wheelNames = new Text[0];
@@ -62,12 +76,12 @@ public class LobbyUI : MonoBehaviour
     [SerializeField] private Sprite[] voiceIcons = new Sprite[0];
 
     [Header("Colors")]
-    [SerializeField] private Color freeColor = Color.white;
-    [SerializeField] private Color choosingColor = new Color(0.902f, 0.525f, 0f);
-    [SerializeField] private Color readyColor = new Color(0.169f, 0.635f, 0f);
-    [SerializeField] private Color stopColor = new Color(0.773f, 0.047f, 0.047f);
-    [SerializeField] private Color placeholderColor = new Color(0.773f, 0.047f, 0.047f);
-    [SerializeField] private Color takenColor = new Color(0.467f, 0.467f, 0.467f);
+    [SerializeField] private Color freeColor = new Color(1f, 1f, 1f, 0.16f);
+    [SerializeField] private Color choosingColor = new Color(0.93f, 0.6f, 0.16f);
+    [SerializeField] private Color readyColor = new Color(0.36f, 0.72f, 0.3f);
+    [SerializeField] private Color takenColor = new Color(0.3f, 0.3f, 0.32f);
+    [SerializeField] private Color buttonColor = new Color(0.72f, 0.1f, 0.09f);
+    [SerializeField] private Color buttonOffColor = new Color(0.16f, 0.16f, 0.18f);
 
     private const float ChatStaysSeconds = 6f;
     private const int MaxChatLines = 50;
@@ -81,6 +95,8 @@ public class LobbyUI : MonoBehaviour
     private bool typing; // the text field has the keyboard
     private float chatVisibleUntil;
     private float copiedUntil;
+    private float typingSince;
+    private float chatFullHeight;
     private float wheelOpenedAt;
     private bool voiceWheel;
     private static readonly string[] DanceNames = { "belly dance", "locking", "drop", "snake", "groove", "thriller" };
@@ -95,6 +111,7 @@ public class LobbyUI : MonoBehaviour
         chatInputRow.SetActive(false);
         chatLine.gameObject.SetActive(false);
         chat.alpha = 0f;
+        chatFullHeight = chatBox.sizeDelta.y;
 
         for (int i = 0; i < cards.Length; i++)
         {
@@ -165,7 +182,7 @@ public class LobbyUI : MonoBehaviour
     private void UpdateCursor()
     {
         if (!IsVisible || PauseMenuUI.IsOpen) return;
-        bool look = Input.GetMouseButton(1) && !typing && !wheel.activeSelf;
+        bool look = Input.GetMouseButton(1) && !typing && !wheel.activeSelf; // turns around the own character
         FPSController.LocalInstance.SetCursorLocked(look);
     }
 
@@ -174,11 +191,13 @@ public class LobbyUI : MonoBehaviour
     private void UpdateHints()
     {
         // The bag has its own hints in the same corner
-        hintText.enabled = !BagOpen && !PauseMenuUI.IsOpen && !RulesUI.Watching;
-        string common = $"[{Keys.Label(GameKey.Chat)}] chat   [{Keys.Label(GameKey.Voice)}] sounds   [{Keys.Label(GameKey.Dance)}] dance moves   [esc] menu";
-        hintText.text = IsVisible
-            ? $"[right mouse] look   [{Keys.Label(GameKey.View)}] camera   {common}"
-            : $"[{Keys.Label(GameKey.Bag)}] bag   [{Keys.Label(GameKey.Flashlight)}] flashlight   {common}";
+        hintText.enabled = !BagOpen && !PauseMenuUI.IsOpen && !RulesUI.Watching && !RulesUI.MatchOver;
+        string sounds = $"[{Keys.Label(GameKey.Voice)}] sounds   ", dances = $"[{Keys.Label(GameKey.Dance)}] dance moves   ", chatKey = $"[{Keys.Label(GameKey.Chat)}] chat   ";
+        PlayerCharacter me = PlayerCharacter.Local;
+        // Only what still works for prisoners and the dead
+        hintText.text = IsVisible ? $"[right mouse] look   {chatKey}{sounds}{dances}[esc] menu"
+            : GameRules.LocalIsFree ? $"[{Keys.Label(GameKey.Bag)}] bag   [{Keys.Label(GameKey.Flashlight)}] flashlight   {chatKey}{sounds}{dances}[esc] menu"
+            : $"{(me != null && me.CanSpeak ? sounds : "")}[esc] menu";
     }
 
     // --- Cards and ready ---
@@ -197,44 +216,51 @@ public class LobbyUI : MonoBehaviour
 
             bool taken = lobby.TryGetOwner(i, out LobbyManager.Player owner);
             bool mine = taken && owner.clientId == me.clientId && known;
-            Color myColor = owner.ready ? readyColor : choosingColor;
+            Color state = owner.ready ? readyColor : choosingColor;
             Sprite portrait = lobby.characters[i].portrait;
 
             card.button.interactable = !taken && known && !me.ready;
-            card.frame.color = mine ? myColor : freeColor;
+            card.frame.color = mine ? state : freeColor;
             card.portrait.sprite = portrait;
-            card.portrait.color = taken && !mine ? takenColor : portrait != null ? Color.white : placeholderColor;
-
-            card.badge.gameObject.SetActive(taken);
-            card.badge.color = mine ? myColor : new Color(0.357f, 0.357f, 0.357f);
-            card.check.gameObject.SetActive(mine && owner.ready);
-            card.badgeText.text = mine && owner.ready ? "" : owner.ready ? "x" : "...";
-
-            card.playerName.gameObject.SetActive(taken);
-            card.playerName.text = taken ? owner.name.ToString() : "";
-            card.playerName.color = mine ? myColor : Color.black;
-            card.nameOutline.effectColor = mine ? Color.black : new Color(0.96f, 0.96f, 0.96f);
+            card.portrait.color = taken && !mine ? takenColor : Color.white;
+            card.check.gameObject.SetActive(taken && owner.ready);
+            card.playerName.text = taken ? owner.name.ToString() : lobby.characters[i].name.ToLowerInvariant();
+            card.playerName.color = mine ? Color.white : taken ? new Color(1f, 1f, 1f, 0.85f) : new Color(1f, 1f, 1f, 0.45f);
+            card.strip.color = mine ? new Color(state.r * 0.45f, state.g * 0.45f, state.b * 0.45f, 0.95f) : new Color(0f, 0f, 0f, 0.72f);
         }
 
-        bool ready = known && me.ready;
-        readyButton.interactable = known && me.character >= 0;
-        readyText.text = ready ? "UNREADY" : "READY";
-        Color buttonColor = ready ? stopColor : readyColor;
-        buttonColor.a = readyButton.interactable ? 1f : 0.35f;
-        readyText.color = buttonColor;
-        readyFrame.color = buttonColor;
+        // Everyone in the room
+        playersText.text = $"players   {lobby.Count}/{lobby.maxPlayers}";
+        for (int i = 0; i < rows.Length; i++)
+        {
+            bool used = i < lobby.Count;
+            rows[i].row.SetActive(used);
+            if (!used) continue;
+            LobbyManager.Player player = lobby.Get(i);
+            Color state = player.ready ? readyColor : choosingColor;
+            rows[i].dot.color = state;
+            rows[i].playerName.text = player.name.ToString();
+            rows[i].state.text = player.ready ? "ready" : "choosing";
+            rows[i].state.color = state;
+        }
+
+        bool ready = known && me.ready, chosen = known && me.character >= 0;
+        readyButton.interactable = chosen;
+        readyBox.color = ready ? new Color(readyColor.r * 0.75f, readyColor.g * 0.75f, readyColor.b * 0.75f) : chosen ? buttonColor : buttonOffColor;
+        readyText.text = ready ? "ready" : chosen ? "ready up" : "choose a character";
+        readyText.color = new Color(1f, 1f, 1f, chosen ? 1f : 0.45f);
         int needed = GameRules.Developing || GameRules.Instance == null ? 1 : GameRules.Instance.minPlayers;
-        infoText.text = lobby.Count < needed ? $"waiting for {needed} players..." : ready ? "ready..." : "choose your character...";
+        infoText.text = lobby.Count < needed ? $"waiting for {needed - lobby.Count} more" : ready ? "click again to change your character" : chosen ? "the game starts when everyone is ready" : "";
     }
 
     private void UpdateTexts()
     {
         bool counting = MatchManager.Instance.CurrentState == MatchManager.MatchState.Countdown;
         countdownText.gameObject.SetActive(counting);
-        if (counting) countdownText.text = $"start game in {Mathf.CeilToInt(MatchManager.Instance.CountdownTimer)}sec...";
+        if (counting) countdownText.text = $"the game starts in {Mathf.CeilToInt(MatchManager.Instance.CountdownTimer)}";
 
         string code = RelayManager.Instance != null ? RelayManager.Instance.CurrentJoinCode : "";
-        codeText.text = Time.unscaledTime < copiedUntil ? "COPIED!" : string.IsNullOrEmpty(code) ? "LOCAL ROOM" : $"ROOM CODE: {code}";
+        codeText.text = Time.unscaledTime < copiedUntil ? "copied" : string.IsNullOrEmpty(code) ? "LAN room" : code;
     }
 
     private void CopyCode()
@@ -275,7 +301,7 @@ public class LobbyUI : MonoBehaviour
             else if (Keys.Down(GameKey.Chat)) CloseChat();
             else if (Input.GetKeyDown(KeyCode.Return)) StartCoroutine(FocusChat());
         }
-        else if (Keys.Down(GameKey.Chat) && !PauseMenuUI.IsOpen && !wheel.activeSelf && !BagOpen)
+        else if (Keys.Down(GameKey.Chat) && !PauseMenuUI.IsOpen && !wheel.activeSelf && !BagOpen && !RulesUI.MatchOver && !RulesUI.Watching && (IsVisible || GameRules.LocalIsFree))
         {
             StartCoroutine(OpenChat());
         }
@@ -283,11 +309,23 @@ public class LobbyUI : MonoBehaviour
         bool visible = chatOpen || Time.unscaledTime < chatVisibleUntil;
         chat.alpha = Mathf.MoveTowards(chat.alpha, visible ? 1f : 0f, Time.unscaledDeltaTime * 4f);
         chat.blocksRaycasts = chatOpen;
+
+        // Nobody looks at it any more: the next message starts with an empty popup
+        if (!visible && chat.alpha <= 0f) ShowLines(false);
+        float height = chatOpen ? chatFullHeight : Mathf.Clamp(chatScroll.content.rect.height, 0f, chatFullHeight);
+        if (!Mathf.Approximately(chatBox.sizeDelta.y, height)) chatBox.sizeDelta = new Vector2(chatBox.sizeDelta.x, height);
+    }
+
+    private void ShowLines(bool on)
+    {
+        foreach (GameObject line in chatLines) if (line.activeSelf != on) line.SetActive(on);
     }
 
     private IEnumerator OpenChat()
     {
         chatOpen = true;
+        ShowLines(true);
+        StartCoroutine(ScrollToEnd());
         chatInputRow.SetActive(true);
         chatOwnName.text = lobby.TryGetLocal(out LobbyManager.Player me) ? $"{me.name}:" : "";
         return FocusChat();
@@ -303,6 +341,7 @@ public class LobbyUI : MonoBehaviour
     private void StartTyping()
     {
         typing = true;
+        typingSince = Time.unscaledTime;
         FPSController.LocalInstance.SetMenuOpen(true);
     }
 
@@ -327,7 +366,8 @@ public class LobbyUI : MonoBehaviour
     private void SendChat()
     {
         RulesUI.Learned(1);
-        lobby.SendChat(chatInput.text);
+        lobby.SendChat(chatInput.text, Time.unscaledTime - typingSince);
+        typingSince = Time.unscaledTime;
         chatInput.text = "";
         chatInput.ActivateInputField();
     }
@@ -376,6 +416,8 @@ public class LobbyUI : MonoBehaviour
             if (!Keys.Down(GameKey.Dance) && !Keys.Down(GameKey.Voice)) return;
             if (typing || PauseMenuUI.IsOpen || BagOpen || RulesUI.Watching) return;
             voiceWheel = Keys.Down(GameKey.Voice);
+            PlayerCharacter me = PlayerCharacter.Local;
+            if (RulesUI.MatchOver || me == null || !(voiceWheel ? me.CanSpeak : me.CanDance)) return;
             for (int i = 0; i < wheelIcons.Length; i++)
             {
                 wheelIcons[i].sprite = (voiceWheel ? voiceIcons : danceIcons)[i];
@@ -387,7 +429,13 @@ public class LobbyUI : MonoBehaviour
             return;
         }
 
+        if (RulesUI.MatchOver)
+        {
+            CloseWheel();
+            return;
+        }
         int hovered = HoveredSegment(out bool center);
+        wheelClose.color = new Color(wheelClose.color.r, wheelClose.color.g, wheelClose.color.b, center ? 0.65f : 0.3f);
         for (int i = 0; i < wheelSegments.Length; i++)
         {
             Color color = wheelSegments[i].color;
@@ -430,8 +478,8 @@ public class LobbyUI : MonoBehaviour
     {
         RectTransformUtility.ScreenPointToLocalPointInRectangle(wheelCenter, Input.mousePosition, null, out Vector2 point);
         float radius = point.magnitude;
-        center = radius < 100f;
-        if (center || radius > 300f) return -1;
+        center = radius < 88f;
+        if (radius < 100f || radius > 300f) return -1;
         float each = 360f / wheelSegments.Length;
         float angle = Mathf.Repeat(Mathf.Atan2(point.x, point.y) * Mathf.Rad2Deg + each * 0.5f, 360f);
         return Mathf.Min(wheelSegments.Length - 1, (int)(angle / each));

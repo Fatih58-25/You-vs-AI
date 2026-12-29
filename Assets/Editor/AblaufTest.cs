@@ -85,7 +85,7 @@ public static partial class AblaufTest
     private static IEnumerator Figur(LobbyManager lobby, int runde)
     {
         PlayerCharacter pc = PlayerCharacter.Local; FPSController fps = FPSController.LocalInstance;
-        var lauf = fps.GetComponent<CharacterController>(); FieldInfo hocke = typeof(FPSController).GetField("isCrouching", Alles), kipp = typeof(FPSController).GetField("xRotation", Alles), dritte = typeof(PlayerCharacter).GetField("thirdPerson", Alles);
+        var lauf = fps.GetComponent<CharacterController>(); FieldInfo hocke = typeof(FPSController).GetField("isCrouching", Alles), kipp = typeof(FPSController).GetField("xRotation", Alles);
         Vector3 start = fps.transform.position; Quaternion dreh = fps.transform.rotation * Quaternion.Euler(0, 90, 0);
         ItemData lampe = UnityEngine.Resources.FindObjectsOfTypeAll<ItemData>().FirstOrDefault(x => x.itemName != null && x.itemName.ToLower().Contains("flashlight"));
         InventorySlot platz = InventoryManager.LocalInstance.Slots[0]; platz.item = lampe; platz.amount = 1;
@@ -94,7 +94,7 @@ public static partial class AblaufTest
             ("AugenVorn", Vector3.zero, false, 0f, 0), ("AugenRunter", Vector3.zero, false, 50f, 0), ("Hinten", new Vector3(0, 0, 3.3f), false, 5f, 1),
             ("NahStehen", Vector3.zero, false, 0f, 2), ("NahGehen", new Vector3(0, 0, 3.3f), false, 0f, 2), ("NahRennen", new Vector3(0, 0, 5f), false, 0f, 2), ("NahSchleichen", new Vector3(0, 0, 1.7f), true, 0f, 2) })
         {
-            dritte.SetValue(pc, art > 0); fps.Teleport(start - dreh * v * 0.6f, dreh); hocke.SetValue(fps, duck); k.enabled = art == 2;
+            fps.Teleport(start - dreh * v * 0.6f, dreh); hocke.SetValue(fps, duck); k.enabled = art == 2;
             if (name == "Hinten") Ruf(FlashlightController.LocalInstance, "SetFlashlightServerRpc", true);
             yield return 0.4f;
             float ende = Time.realtimeSinceStartup + 1f; bool foto = false; int bild = -1;
@@ -109,7 +109,7 @@ public static partial class AblaufTest
             }
         }
         Ruf(FlashlightController.LocalInstance, "SetFlashlightServerRpc", false);
-        k.enabled = false; platz.Clear(); hocke.SetValue(fps, false); kipp.SetValue(fps, 0f); dritte.SetValue(pc, false); fps.Teleport(start, dreh); yield return 0.4f;
+        k.enabled = false; platz.Clear(); hocke.SetValue(fps, false); kipp.SetValue(fps, 0f); fps.Teleport(start, dreh); yield return 0.4f;
         for (int d = 0; d < 4; d++)
         {
             pc.Dance(d); yield return 0.4f; float t0 = Time.realtimeSinceStartup, weit = 0f; bool foto = false; Transform hueft = Feld<Animator>(pc, "animator").GetBoneTransform(HumanBodyBones.Hips);
@@ -130,8 +130,8 @@ public static partial class AblaufTest
     private static IEnumerator Geister()
     {
         MonsterSpawner m = MonsterSpawner.Instance; FPSController fps = FPSController.LocalInstance; ItemSpawner orte = ItemSpawner.Instance; Vector3 vorher = fps.transform.position;
-        PlayerCharacter.Local.Dance(0); typeof(PlayerCharacter).GetField("thirdPerson", Alles).SetValue(PlayerCharacter.Local, true); yield return 0.5f;
-        Schreibe($"Im Match: Kamera {Vector3.Distance(Camera.main.transform.position, fps.transform.position + Vector3.up * 0.64f):F2} m von den Augen (auch beim Tanzen)"); typeof(PlayerCharacter).GetField("thirdPerson", Alles).SetValue(PlayerCharacter.Local, false);
+        PlayerCharacter.Local.Dance(0); yield return 0.5f;
+        Schreibe($"Im Match: Kamera {Vector3.Distance(Camera.main.transform.position, fps.transform.position + Vector3.up * 0.64f):F2} m von den Augen (auch beim Tanzen)");
         Vector3[] kaefig = Feld<Vector3[]>(m, "cages"), fenster = Feld<Vector3[]>(m, "windows"), innen = Feld<Vector3[]>(m, "windowInward");
         foreach (Vector3 k in kaefig)
         {
@@ -180,14 +180,14 @@ public static partial class AblaufTest
         yield return 0.7f; Bild("01_Laden");
         yield return 3f;
         Schreibe($"Hauptmenue: Szene {SceneManager.GetActiveScene().name}, blockiert {GameFlow.InputBlocked}, Aufloesung {Screen.width}x{Screen.height}");
-        Bild("02_Hauptmenue"); yield return 0.5f;
+        Bild("02_Hauptmenue"); yield return 0.5f; { MainMenuUI hm = UnityEngine.Object.FindFirstObjectByType<MainMenuUI>(); Ruf(hm, "ShowTab", true); yield return 1f; Bild("02_LAN"); yield return 0.4f; Ruf(hm, "ShowTab", false); }
         PauseMenuUI pause = GameFlow.Instance.GetComponent<PauseMenuUI>();
-        Ruf(pause, "SetOpen", true); yield return 0.4f; Bild("03_Menue"); yield return 0.4f; Ruf(pause, "ShowPage", true); yield return 0.4f; Bild("04_Einstellungen"); yield return 0.4f;
+        Ruf(pause, "SetOpen", true, false); yield return 0.4f; Bild("03_Menue"); yield return 0.4f; Ruf(pause, "ShowPage", true); yield return 0.4f; Bild("04_Einstellungen"); yield return 0.4f;
         Ruf(pause, "ShowTab", 1); yield return 0.4f; Bild("05_Steuerung"); yield return 0.4f;
         KeyCode[] sicher = ((GameKey[])Enum.GetValues(typeof(GameKey))).Select(Keys.Get).ToArray();
         Keys.Set(GameKey.Chat, KeyCode.F); Schreibe($"Taste tauschen: Chat {Keys.Get(GameKey.Chat)}, Lampe {Keys.Get(GameKey.Flashlight)}");
         for (int i = 0; i < sicher.Length; i++) if (Keys.Get((GameKey)i) != sicher[i]) Keys.Set((GameKey)i, sicher[i]);
-        Ruf(pause, "ShowTab", 2); Ruf(pause, "WaitForKey", 11); yield return 0.4f; Bild("05b_Tasten"); yield return 0.4f; Ruf(pause, "SetOpen", false); yield return 0.5f;
+        Ruf(pause, "ShowTab", 2); Ruf(pause, "WaitForKey", 11); yield return 0.4f; Bild("05b_Tasten"); yield return 0.4f; Ruf(pause, "SetOpen", false, false); yield return 0.5f;
         MenuGlitch g = UnityEngine.Object.FindFirstObjectByType<MenuGlitch>();
         g.StopAllCoroutines();
         for (int i = 0; i < 3; i++) { Ruf(g, "Show", 0.5f + i * 0.25f); yield return 0.05f; Bild($"02_Glitch{i}"); yield return 0.3f; }
@@ -226,8 +226,8 @@ public static partial class AblaufTest
             ui.StartCoroutine((IEnumerator)Ruf(ui, "OpenChat")); yield return 0.3f;
             foreach ((ulong wer, string was) in new[] { (901UL, "Lena damn search a player now"), (901UL, "And Viktoria too please girls..."), (902UL, "I'm ready now sorry"), (902UL, "Are u ready to get spooked by me^^"), (901UL, "Viktoria u can't spook me don't worry ;)") }) Ruf(ui, "AddChatLine", wer, was);
             lobby.SendChat("hello from the server"); yield return 1f;
-            Bild("08_Chat"); yield return 0.5f; Ruf(ui, "CloseChat"); yield return 1f;
-            GameObject rad = Feld<GameObject>(ui, "wheel"); rad.SetActive(true); yield return 0.4f; Bild("09_Tanzrad"); yield return 0.4f; rad.SetActive(false);
+            Bild("08_Chat"); yield return 0.5f; Ruf(ui, "CloseChat"); yield return 1f; Ruf(ui, "AddChatLine", 901UL, "one short message"); yield return 0.8f; Bild("08_Chat_eine"); yield return 0.3f; Ruf(ui, "AddChatLine", 902UL, "and a second one"); yield return 0.5f; Schreibe($"Chatfenster: {Feld<RectTransform>(ui, "chatBox").sizeDelta.y:F0} hoch bei 2 Nachrichten"); yield return 7f;
+            GameObject rad = Feld<GameObject>(ui, "wheel"); for (int i = 0; i < 6; i++) { Feld<Image[]>(ui, "wheelIcons")[i].sprite = Feld<Sprite[]>(ui, "danceIcons")[i]; Feld<Text[]>(ui, "wheelNames")[i].text = "dance " + i; } rad.SetActive(true); yield return 0.4f; Bild("09_Tanzrad"); yield return 0.4f; rad.SetActive(false);
 
             var v = liste[2]; v.ready = true; liste[2] = v; Ruf(lobby, "CheckStart"); yield return 1.2f;
             Schreibe($"Alle bereit: {MatchManager.Instance.CurrentState}, noch {MatchManager.Instance.CountdownTimer:F1}s"); Bild("10_Countdown"); yield return 0.5f;
@@ -309,7 +309,7 @@ public static partial class AblaufTest
             Ruf(ui, "StopTyping"); yield return 0.2f;
             Schreibe($"Ins Bild geklickt: offen {Feld<bool>(ui, "chatOpen")}, tippt {Feld<bool>(ui, "typing")}, Maus {Cursor.lockState}, Tasten blockiert {GameFlow.InputBlocked}, Esc gehoert Chat {LobbyUI.UsesEscape}");
             Bild("11b_Chat_Match"); yield return 0.4f; Ruf(ui, "CloseChat"); yield return 0.2f; Schreibe($"Chat zu: offen {Feld<bool>(ui, "chatOpen")}, Maus {Cursor.lockState}");
-            Ruf(pause, "SetOpen", true); yield return 0.4f; Bild("12_Menue_Match"); yield return 0.4f; Ruf(pause, "SetOpen", false);
+            Ruf(pause, "SetOpen", true, false); yield return 0.4f; Bild("12_Menue_Match"); yield return 0.4f; Ruf(pause, "SetOpen", false, false);
             MatchManager.Instance.ReturnAllToLobby(); yield return 2.5f;
             lobby.TryGetLocal(out ich);
             Schreibe($"Zurueck: {MatchManager.Instance.CurrentState}, Charakter {ich.character}, Ready {ich.ready}, Items {UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).Length}, Lobby sichtbar {LobbyUI.IsVisible}, in der Tasche {InventoryManager.LocalInstance.Slots.Count(x => !x.IsEmpty)}");

@@ -77,6 +77,10 @@ public class Door : MonoBehaviour, IInteractable
     private float lastOpenRequestTime = -10f;
     private float pushSoundCooldown = -10f;
 
+    private float slamAt = -1f, slamFrom;
+    /// <summary>Flies open and shut again in one go.</summary>
+    public const float SlamSeconds = 0.42f;
+
     private Vector3 lastLocalPlayerPos;
     private bool hasLastPlayerPos;
     private AudioSource audioSource;
@@ -130,6 +134,8 @@ public class Door : MonoBehaviour, IInteractable
         if (DoorManager.Instance == null || !DoorManager.Instance.IsSpawned) return false;
 
         GameRules rules = GameRules.Instance;
+        // The dead stay in their chamber
+        if (Chamber >= 0 && !GameRules.LocalIsFree && rules.TryGetLocal(out GameRules.Seat dead) && !dead.alive) return false;
         if (Chamber >= 0 && rules != null && rules.TryGetLocal(out GameRules.Seat me))
         {
             if (me.role == GameRules.Role.Hacked || me.role == GameRules.Role.Hologram || rules.CurrentPhase == GameRules.Phase.Escape)
@@ -164,8 +170,38 @@ public class Door : MonoBehaviour, IInteractable
         SetOpen(open, currentDirSign, instant);
     }
 
+    /// <summary>By the AI: every door of the house at the same moment.</summary>
+    public void Slam(float delay)
+    {
+        slamAt = Time.time + delay;
+        slamFrom = currentProgress;
+    }
+
+    private bool UpdateSlam()
+    {
+        if (slamAt < 0f) return false;
+        float t = (Time.time - slamAt) / SlamSeconds;
+        if (t < 0f) return true;
+        float wide = 0.9f * (Mathf.Abs(slamFrom) > 0.1f ? Mathf.Sign(slamFrom) : currentDirSign);
+        currentProgress = t < 0.55f ? Mathf.Lerp(slamFrom, wide, Mathf.Sin(t / 0.55f * Mathf.PI * 0.5f)) : wide * (1f - Mathf.Pow(Mathf.Clamp01((t - 0.55f) / 0.45f), 2f));
+        if (t >= 1f)
+        {
+            slamAt = -1f;
+            currentProgress = targetProgress = angularVelocity = 0f;
+            IsOpen = isBeingPushed = isSlowClosing = usingRemotePush = hasLocalPushToSync = false;
+        }
+        ApplyPose();
+        return true;
+    }
+
     public void SetOpen(bool open, int directionSign, bool instant)
     {
+        if (slamAt >= 0f && !instant)
+        {
+            IsOpen = open;
+            return;
+        }
+        slamAt = -1f;
         IsOpen = open;
         isBeingPushed = false;
         usingRemotePush = false;
@@ -244,6 +280,7 @@ public class Door : MonoBehaviour, IInteractable
 
     void Update()
     {
+        if (UpdateSlam()) return;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
         UpdateBodyPush(dt);
@@ -389,6 +426,7 @@ public class Door : MonoBehaviour, IInteractable
                 isBeingPushed = false;
                 hasLocalPushToSync = false;
                 lastOpenRequestTime = Time.unscaledTime;
+                RulesUI.Learned(3);
                 DoorManager.Instance.RequestOpen(index, currentDirSign);
             }
         }

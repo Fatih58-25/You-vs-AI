@@ -51,7 +51,7 @@ public static partial class CharaktereEinbauen
             foreach (GameObject g in s.GetRootGameObjects())
                 if (g.TryGetComponent(out HausLichter licht)) { licht.stromausfallTon = Ton("PowerOut"); licht.flackerTon = Ton("PowerFlicker"); licht.ohneStrom = new[] { "Moon", "SkyFill", "Candle", "Fire", "Furnace", "Coal", "Oil", "Lantern", "Laterne", "TeaLight", "GlassGlow", "B_Wine_Table", "Kammer", "Aufzug", "Halle_Licht" }; EditorUtility.SetDirty(licht); }
             GeneratorBauen(s);
-            lobby.characters = Spielbar.Select(f => new LobbyManager.Character { name = f.name, model = Lade<GameObject>(Vorlagen + f.name + ".prefab"), portrait = Lade<Sprite>(Karten + f.name + ".png") }).ToArray();
+            lobby.characters = Spielbar.Select(f => new LobbyManager.Character { name = f.name, female = Frauen.Contains(f.name), model = Lade<GameObject>(Vorlagen + f.name + ".prefab"), portrait = Lade<Sprite>(Karten + f.name + ".png") }).ToArray();
             RegelnEinbauen(s, lobby);
             EditorUtility.SetDirty(lobby); EditorSceneManager.MarkSceneDirty(s); EditorSceneManager.SaveScene(s);
             Schreibe($"Lobby: {lobby.characters.Count(c => c.model != null && c.portrait != null)} Figuren mit Bild");
@@ -161,7 +161,7 @@ public static partial class CharaktereEinbauen
         SerializedProperty ms = so.FindProperty("machines"); ms.arraySize = kaesten.Count; for (int i = 0; i < kaesten.Count; i++) ms.GetArrayElementAtIndex(i).objectReferenceValue = kaesten[i];
         foreach ((string feld, string ton) in new[] { ("runningLoop", "GeneratorRun"), ("startSound", "GeneratorStart"), ("brokenSound", "GeneratorSputter") }) so.FindProperty(feld).objectReferenceValue = Ton(ton);
         SerializedProperty l = so.FindProperty("repairSounds"); l.arraySize = 3; for (int i = 0; i < 3; i++) l.GetArrayElementAtIndex(i).objectReferenceValue = Ton("Repair" + (i + 1));
-        so.FindProperty("font").objectReferenceValue = Lade<Font>("Assets/UI/IrishGrover-Regular.ttf");
+        so.FindProperty("font").objectReferenceValue = Lade<Font>("Assets/UI/BarlowCondensed-SemiBold.ttf");
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 

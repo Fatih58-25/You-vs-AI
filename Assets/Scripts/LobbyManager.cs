@@ -38,6 +38,7 @@ public class LobbyManager : NetworkBehaviour
         [Tooltip("Picture on the card. Empty = red placeholder square.")]
         public Sprite portrait;
         public GameObject model;
+        public bool female;
         [Tooltip("Six sounds for the wheel: hey, laugh, scream, whistle, cough, help.")]
         public AudioClip[] voices = new AudioClip[0];
     }
@@ -114,10 +115,11 @@ public class LobbyManager : NetworkBehaviour
     public void SelectCharacter(int character) => SelectServerRpc(character);
     public void SetReady(bool ready) => ReadyServerRpc(ready);
 
-    public void SendChat(string message)
+    /// <summary>The AI also learns how long somebody needs for a text.</summary>
+    public void SendChat(string message, float typingSeconds = 0f)
     {
         message = message.Trim();
-        if (message.Length > 0) ChatServerRpc(message.Length > 120 ? message.Substring(0, 120) : message);
+        if (message.Length > 0) ChatServerRpc(message.Length > 120 ? message.Substring(0, 120) : message, typingSeconds);
     }
 
     [ServerRpc(RequireOwnership = false)]
@@ -162,17 +164,17 @@ public class LobbyManager : NetworkBehaviour
     }
 
     [ServerRpc(RequireOwnership = false)]
-    private void ChatServerRpc(string message, ServerRpcParams rpc = default)
+    private void ChatServerRpc(string message, float typingSeconds, ServerRpcParams rpc = default)
     {
         if (message.Length > 120) return;
         ulong id = rpc.Receive.SenderClientId;
         GameRules rules = GameRules.Instance;
-        if (rules != null && rules.CurrentPhase == GameRules.Phase.Hunt && rules.TryGet(id, out GameRules.Seat seat))
+        if (rules != null && rules.CurrentPhase >= GameRules.Phase.Hunt && rules.TryGet(id, out _))
         {
             // Prisoners and the dead cannot reach the others any more
-            if (seat.role != GameRules.Role.Active || !seat.alive) return;
+            if (rules.IsLocked(id) || rules.CurrentPhase >= GameRules.Phase.Escaped) return;
         }
-        if (rules != null && rules.CurrentPhase != GameRules.Phase.None) rules.HabitsOf(id).messages.Add(message);
+        if (rules != null && rules.CurrentPhase != GameRules.Phase.None) rules.HabitsOf(id).Read(message, typingSeconds);
         ChatClientRpc(id, message);
         MatchManager.Instance.ReportChatMessage();
     }

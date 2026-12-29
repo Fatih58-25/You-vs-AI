@@ -200,7 +200,7 @@ public class FlashlightController : NetworkBehaviour
             return;
         }
 
-        if (!inventory.IsOpen && !GameFlow.InputBlocked)
+        if (!inventory.IsOpen && !GameFlow.InputBlocked && GameRules.LocalIsFree)
         {
             if (Keys.Down(GameKey.Flashlight))
             {
@@ -306,7 +306,7 @@ public class FlashlightController : NetworkBehaviour
 
     void OnGUI()
     {
-        if (!IsOwner || inventory == null || inventory.IsOpen) return;
+        if (!IsOwner || inventory == null || inventory.IsOpen || !GameRules.LocalIsFree || RulesUI.MatchOver) return;
         if (!inventory.HasFlashlight()) return;
 
         if (IsLowBattery && inventory.HasBattery())

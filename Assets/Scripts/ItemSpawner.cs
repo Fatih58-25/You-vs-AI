@@ -103,23 +103,8 @@ public class ItemSpawner : NetworkBehaviour
     /// <summary>Server only: one more item of this type somewhere in the house.</summary>
     public void SpawnOne(ItemType type)
     {
-        Entry entry = items.Find(e => e.prefab.GetComponent<WorldItem>().ItemData.itemType == type);
-        if (IsServer && entry != null) Place(entry, Random.Range(0, roomNames.Length));
-    }
-
-    /// <summary>Server only: takes an item out of this room and hides it in another one.</summary>
-    public void MoveOneFrom(int room)
-    {
-        if (!IsServer) return;
-        foreach (WorldItem item in FindObjectsByType<WorldItem>(FindObjectsSortMode.None))
-        {
-            if (!item.IsSpawned || RoomAt(item.transform.position) != room) continue;
-            Entry entry = items.Find(e => e.prefab.GetComponent<WorldItem>().ItemData == item.ItemData);
-            if (entry == null) continue;
-            item.NetworkObject.Despawn(true);
-            Place(entry, (room + Random.Range(1, roomNames.Length)) % roomNames.Length);
-            return;
-        }
+        List<Entry> fitting = items.FindAll(e => e.prefab.GetComponent<WorldItem>().ItemData.itemType == type);
+        if (IsServer && fitting.Count > 0) Place(fitting[Random.Range(0, fitting.Count)], Random.Range(0, roomNames.Length));
     }
 
     private void Place(Entry entry, int room)

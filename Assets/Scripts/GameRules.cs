@@ -21,7 +21,8 @@ public class GameRules : NetworkBehaviour
     public enum Role : byte { Active, Hacked, Hologram, Freed, Escaped }
 
     /// <summary>What prisoners can do for the AI.</summary>
-    public enum Trick : byte { None, Lights, Noise, Door, Monster, MoveItem, Trap }
+    public enum Trick : byte { None, Lights, Noise, Door, Monster }
+    public const ulong Nobody = ulong.MaxValue;
 
     /// <summary>One player of this match. Test players without a computer behind them have ids from FirstBotId.</summary>
     public struct Seat : INetworkSerializable, IEquatable<Seat>
@@ -30,11 +31,12 @@ public class GameRules : NetworkBehaviour
         public int chamber;
         public Role role;
         public bool alive;
-        public float oxygen;
+        public float gas; // in the own chamber, deadly at 100
         public int stamp; // chamber of the suspect, -1 = none
         public Trick task;
-        public int taskRoom;
+        public ulong taskTarget; // the player this is about, or Nobody
         public float taskUntil; // server time
+        public float visibleUntil; // holograms only show themselves for moments
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
@@ -42,15 +44,16 @@ public class GameRules : NetworkBehaviour
             s.SerializeValue(ref chamber);
             s.SerializeValue(ref role);
             s.SerializeValue(ref alive);
-            s.SerializeValue(ref oxygen);
+            s.SerializeValue(ref gas);
             s.SerializeValue(ref stamp);
             s.SerializeValue(ref task);
-            s.SerializeValue(ref taskRoom);
+            s.SerializeValue(ref taskTarget);
             s.SerializeValue(ref taskUntil);
+            s.SerializeValue(ref visibleUntil);
         }
 
-        public bool Equals(Seat o) => id == o.id && chamber == o.chamber && role == o.role && alive == o.alive && oxygen == o.oxygen &&
-                                      stamp == o.stamp && task == o.task && taskRoom == o.taskRoom && taskUntil == o.taskUntil;
+        public bool Equals(Seat o) => id == o.id && chamber == o.chamber && role == o.role && alive == o.alive && gas == o.gas &&
+                                      stamp == o.stamp && task == o.task && taskTarget == o.taskTarget && taskUntil == o.taskUntil && visibleUntil == o.visibleUntil;
 
         /// <summary>Walks through the house like a normal player. The hacked one does too, that is the AI.</summary>
         public bool LooksActive => role == Role.Hacked || (role == Role.Active && alive);
@@ -67,8 +70,10 @@ public class GameRules : NetworkBehaviour
 
     [Header("Voting (seconds)")]
     [SerializeField] private float firstVoteAfter = 30f;
+    [Tooltip("Then the portrait with the most stamps is chosen. No stamps or a tie: undecided.")]
+    [SerializeField] private float voteTime = 150f;
     [SerializeField] private float pauseAfterMistake = 60f;
-    [SerializeField] private float pauseAfterTie = 300f;
+    [SerializeField] private float pauseAfterDraw = 120f;
     [Tooltip("Health everyone loses from the second tie on.")]
     [SerializeField] private float tieDamage = 20f;
 
@@ -77,17 +82,19 @@ public class GameRules : NetworkBehaviour
     [SerializeField] private float minTaskPause = 10f;
     [SerializeField] private float maxTaskPause = 22f;
     [SerializeField] private float trickCooldown = 5f;
-    [Tooltip("Oxygen lost for a missed task, more every time.")]
-    [SerializeField] private float missedTaskCost = 15f;
-    [Tooltip("Oxygen lost for helping the others, more every time.")]
-    [SerializeField] private float helpCost = 25f;
-    [Tooltip("After resisting, oxygen also drops all the time: this much per second and per incident.")]
-    [SerializeField] private float leakPerIncident = 0.2f;
+    [Tooltip("Gas for a missed task, more every time. 100 is deadly.")]
+    [SerializeField] private float missedTaskGas = 20f;
+    [Tooltip("The canister always leaks a little, per second. More after every missed task.")]
+    [SerializeField] private float leak = 0.04f;
+    [SerializeField] private float leakPerIncident = 0.12f;
+    [Tooltip("Gas that goes away when the AI got what it wanted.")]
+    [SerializeField] private float obeyedGas = 15f;
+    [Tooltip("How close somebody has to be to get scared or to meet the monster, in metres.")]
+    [SerializeField] private float reach = 8f;
 
     [Header("Dangers")]
     [SerializeField] private float monsterDamage = 20f;
     [SerializeField] [Range(0f, 1f)] private float monsterStealsKey = 0.35f;
-    [SerializeField] private float trapDamage = 15f;
     [SerializeField] private int hauntedRooms = 3;
     [SerializeField] private float hauntedDamagePerSecond = 1.5f;
 
@@ -95,10 +102,13 @@ public class GameRules : NetworkBehaviour
     [Tooltip("The exit opens when all survivors are in the hall, or this long after the first one.")]
     [SerializeField] private float exitWait = 90f;
     [SerializeField] private float lastChance = 60f;
-    [SerializeField] private float resultSeconds = 18f;
+    [Tooltip("After this time everyone is back in the lobby, even if somebody did not press continue.")]
+    [SerializeField] private float resultSeconds = 60f;
 
     private readonly NetworkVariable<Phase> phase = new NetworkVariable<Phase>(Phase.None);
     private readonly NetworkVariable<float> voteOpensAt = new NetworkVariable<float>(0f);
+    private readonly NetworkVariable<float> voteClosesAt = new NetworkVariable<float>(0f);
+    private readonly NetworkVariable<int> continued = new NetworkVariable<int>(0);
     private readonly NetworkVariable<int> chosenChamber = new NetworkVariable<int>(-1);
     private readonly NetworkVariable<uint> elevators = new NetworkVariable<uint>(0); // two bits per chamber
     private readonly NetworkVariable<bool> exitOpen = new NetworkVariable<bool>(false);
@@ -108,27 +118,17 @@ public class GameRules : NetworkBehaviour
 
     // Server only
     private readonly Dictionary<ulong, Bot> bots = new Dictionary<ulong, Bot>();
-    private readonly Dictionary<ulong, Habits> habits = new Dictionary<ulong, Habits>();
+    private readonly Dictionary<ulong, Mimic> habits = new Dictionary<ulong, Mimic>();
+    private readonly HashSet<ulong> wantLobby = new HashSet<ulong>();
     private readonly Dictionary<ulong, int> incidents = new Dictionary<ulong, int>();
     private readonly Dictionary<ulong, float> nextTask = new Dictionary<ulong, float>();
     private readonly Dictionary<ulong, float> nextTrick = new Dictionary<ulong, float>();
     private readonly Dictionary<ulong, float> botVotes = new Dictionary<ulong, float>();
-    private readonly List<Vector3> traps = new List<Vector3>();
     private readonly List<int> haunted = new List<int>();
     private int mistakes, ties;
     private bool deciding;
-    private float nextTick, nextRecord, firstEscapeAt;
+    private float nextTick, nextRecord, firstEscapeAt, resultUntil;
     private NavMeshDataInstance navMeshInstance;
-
-    /// <summary>What the AI knows about a player: where and how somebody walked, wrote and sounded.</summary>
-    public class Habits
-    {
-        public struct Step { public Vector3 position; public float yaw; public bool crouched; }
-        public readonly List<Step> steps = new List<Step>();
-        public readonly List<string> messages = new List<string>();
-        public readonly List<int> voices = new List<int>();
-        public readonly List<int> dances = new List<int>();
-    }
 
     public static bool Developing => Application.isEditor || Debug.isDebugBuild;
 
@@ -156,6 +156,10 @@ public class GameRules : NetworkBehaviour
     public Phase CurrentPhase => phase.Value;
     public float Now => NetworkManager.ServerTime.TimeAsFloat;
     public float VoteOpensIn => Mathf.Max(0f, voteOpensAt.Value - Now);
+    /// <summary>Seconds left for the running vote, 0 if there is none.</summary>
+    public float VoteClosesIn => voteClosesAt.Value <= 0f ? 0f : Mathf.Max(0f, voteClosesAt.Value - Now);
+    /// <summary>How many already want to go back to the lobby after the match.</summary>
+    public int Continued => continued.Value;
     public float ExitOpensIn => exitOpensAt.Value <= 0f ? 0f : Mathf.Max(0f, exitOpensAt.Value - Now);
     public bool ExitOpen => exitOpen.Value;
     public bool ExitCounting => exitOpensAt.Value > 0f && !exitOpen.Value;
@@ -191,6 +195,9 @@ public class GameRules : NetworkBehaviour
         seat = default;
         return IsSpawned && TryGet(NetworkManager.LocalClientId, out seat);
     }
+
+    /// <summary>Is this the player whose place the AI has taken, a hologram or dead? They have no hands in the house any more.</summary>
+    public bool IsLocked(ulong id) => TryGet(id, out Seat seat) && CurrentPhase < Phase.Escaped && (!seat.alive || seat.IsPrisoner);
 
     /// <summary>Can this player use things in the house? Prisoners and the dead cannot.</summary>
     public static bool LocalIsFree => Instance == null || !Instance.TryGetLocal(out Seat me) || (me.alive && !me.IsPrisoner);
@@ -242,8 +249,8 @@ public class GameRules : NetworkBehaviour
         foreach (ulong id in ids)
         {
             int k = Random.Range(0, chambers.Count);
-            seats.Add(new Seat { id = id, chamber = chambers[k], role = Role.Active, alive = true, oxygen = 100f, stamp = -1 });
-            habits[id] = new Habits();
+            seats.Add(new Seat { id = id, chamber = chambers[k], role = Role.Active, alive = true, taskTarget = Nobody, stamp = -1 });
+            habits[id] = new Mimic();
             if (id >= FirstBotId) SpawnBot(id, chamberSpawns[chambers[k]].position, chamberSpawns[chambers[k]].rotation, false);
             Debug.Log($"[Rules] {NameOf(id)} is in chamber {chambers[k] + 1}");
             chambers.RemoveAt(k);
@@ -270,8 +277,10 @@ public class GameRules : NetworkBehaviour
         nextTask.Clear();
         nextTrick.Clear();
         botVotes.Clear();
-        traps.Clear();
         haunted.Clear();
+        wantLobby.Clear();
+        continued.Value = 0;
+        voteClosesAt.Value = 0f;
         mistakes = ties = 0;
         deciding = false;
         firstEscapeAt = 0f;
@@ -316,7 +325,7 @@ public class GameRules : NetworkBehaviour
     private Transform PlayerOf(ulong id) =>
         NetworkManager.ConnectedClients.TryGetValue(id, out NetworkClient client) && client.PlayerObject != null ? client.PlayerObject.transform : null;
 
-    public Habits HabitsOf(ulong id) => habits.TryGetValue(id, out Habits h) ? h : new Habits();
+    public Mimic HabitsOf(ulong id) => habits.TryGetValue(id, out Mimic h) ? h : new Mimic();
     public Vector3 ChamberSpawn(int chamber) => MatchManager.Instance.ChamberSpawns[chamber].position;
     private Quaternion ChamberRotation(int chamber) => MatchManager.Instance.ChamberSpawns[chamber].rotation;
     private static bool IsBot(ulong id) => id >= FirstBotId;
@@ -369,6 +378,7 @@ public class GameRules : NetworkBehaviour
         own.role = Role.Hologram;
         seats[me] = own;
         mistakes = 1;
+        SendHome(own);
         Tell(own.id, "they chose you. your body is trapped, you are only a hologram now...", 9f);
     }
 
@@ -385,10 +395,11 @@ public class GameRules : NetworkBehaviour
         nextTask.Clear();
         nextTrick.Clear();
         botVotes.Clear();
-        traps.Clear();
+        voteClosesAt.Value = 0f;
         mistakes = ties = 0;
         deciding = false;
         firstEscapeAt = 0f;
+        ClearCorpsesClientRpc();
         for (int i = 0; i < seats.Count; i++)
         {
             Seat seat = seats[i];
@@ -402,7 +413,7 @@ public class GameRules : NetworkBehaviour
                 bots.Remove(seat.id);
                 PlayerOf(seat.id).GetComponent<PlayerStats>().ResetHealth();
             }
-            seats[i] = new Seat { id = seat.id, chamber = seat.chamber, role = Role.Active, alive = true, oxygen = 100f, stamp = -1 };
+            seats[i] = new Seat { id = seat.id, chamber = seat.chamber, role = Role.Active, alive = true, taskTarget = Nobody, stamp = -1 };
         }
         for (int c = 0; c < House.Chambers; c++) DoorManager.Instance.SetChamber(c, false);
         chosenChamber.Value = -1;
@@ -420,6 +431,17 @@ public class GameRules : NetworkBehaviour
     void Update()
     {
         if (!IsSpawned || !IsServer || phase.Value == Phase.None) return;
+
+        if (phase.Value >= Phase.Escaped)
+        {
+            // Everyone has read the result, or somebody fell asleep
+            if (resultUntil > 0f && (Time.time > resultUntil || wantLobby.Count >= NetworkManager.ConnectedClientsIds.Count))
+            {
+                resultUntil = 0f;
+                MatchManager.Instance.ReturnAllToLobby();
+            }
+            return;
+        }
 
         if (phase.Value == Phase.Keys && MatchManager.Instance.IsDark) BeginHunt();
 
@@ -443,14 +465,13 @@ public class GameRules : NetworkBehaviour
             if (seat.role != Role.Active || !seat.alive || IsBot(seat.id)) continue;
             Transform player = PlayerOf(seat.id);
             if (player == null) continue;
-            habits[seat.id].steps.Add(new Habits.Step { position = player.position, yaw = player.eulerAngles.y, crouched = player.GetComponent<PlayerCharacter>().IsCrouching });
+            PlayerCharacter look = player.GetComponent<PlayerCharacter>();
+            habits[seat.id].Watch(player.position, player.eulerAngles.y, look.IsCrouching, look.IsJumping, Nearest(player.position + Vector3.down, 5f, seat.id) != null);
         }
     }
 
     private void Tick(float seconds)
     {
-        if (phase.Value >= Phase.Escaped) return;
-
         for (int i = 0; i < seats.Count; i++)
         {
             Seat seat = seats[i];
@@ -478,25 +499,51 @@ public class GameRules : NetworkBehaviour
         seat.task = Trick.None;
         seats[index] = seat;
         TellAll($"{NameOf(seat.id)} {how}...", 6f);
-        if (seat.role == Role.Active) DropKeyClientRpc(Only(seat.id));
+        if (seat.role == Role.Active)
+        {
+            DropKeyClientRpc(Only(seat.id));
+            StartCoroutine(LeaveBody(seat));
+        }
+        else if (seat.role == Role.Hologram) SendHome(seat);
         MatchManager.Instance.CheckPowerCut();
         CheckAiWins();
         CheckStamps();
+    }
+
+    /// <summary>The body stays where it fell. The player gets up again in the own chamber, seen by nobody, and can watch the cameras.</summary>
+    private IEnumerator LeaveBody(Seat seat)
+    {
+        yield return new WaitForSeconds(4f);
+        Transform player = PlayerOf(seat.id);
+        if (player == null || phase.Value == Phase.None) yield break;
+        CorpseClientRpc(seat.id, player.position + Vector3.down, player.eulerAngles.y);
+        player.GetComponent<PlayerStats>().ResetHealth();
+        SendHome(seat);
+    }
+
+    private void SendHome(Seat seat) => MatchManager.Instance.MovePlayer(seat.id, ChamberSpawn(seat.chamber), ChamberRotation(seat.chamber));
+
+    /// <summary>Somebody who walks through the house near this place on the floor. The wanted one first, then the closest.</summary>
+    private Transform Nearest(Vector3 floor, float distance, ulong except = Nobody, ulong wanted = Nobody)
+    {
+        Transform best = null;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            if (!seats[i].LooksActive || seats[i].id == except) continue;
+            Transform body = BodyOf(seats[i].id);
+            if (body == null) continue;
+            Vector3 way = body.position + Vector3.down - floor;
+            if (Mathf.Abs(way.y) > 1.6f || way.magnitude > distance) continue;
+            if (seats[i].id == wanted) return body;
+            if (best == null || way.sqrMagnitude < (best.position + Vector3.down - floor).sqrMagnitude) best = body;
+        }
+        return best;
     }
 
     private void TickDangers(Seat seat, Transform player, float seconds)
     {
         if (phase.Value != Phase.Hunt) return;
         Vector3 feet = player.position + Vector3.down;
-
-        for (int t = traps.Count - 1; t >= 0; t--)
-        {
-            if (Vector3.Distance(traps[t], feet) > 0.9f) continue;
-            EffectClientRpc(Trick.Trap, 0, traps[t]);
-            traps.RemoveAt(t);
-            player.GetComponent<PlayerStats>().ServerDamage(trapDamage);
-            Tell(seat.id, "a trap!", 3f);
-        }
 
         // Ghosts live in a few rooms, more after every mistake
         int room = ItemSpawner.Instance.RoomAt(feet);
@@ -512,15 +559,15 @@ public class GameRules : NetworkBehaviour
     {
         Seat seat = seats[index];
         incidents.TryGetValue(seat.id, out int count);
-        float oxygen = seat.oxygen - count * leakPerIncident * seconds;
+        float gas = seat.gas + (leak + count * leakPerIncident) * seconds;
 
         if (seat.task != Trick.None && Now > seat.taskUntil)
         {
             incidents[seat.id] = count + 1;
-            oxygen -= missedTaskCost * (1f + count * 0.5f);
+            gas += missedTaskGas * (1f + count * 0.5f);
             seat.task = Trick.None;
             nextTask[seat.id] = Now + Random.Range(minTaskPause, maxTaskPause);
-            Tell(seat.id, "too slow... the ai takes your air", 5f);
+            Tell(seat.id, "you did not obey... the ai opens the gas", 5f);
         }
         else if (seat.task == Trick.None)
         {
@@ -529,81 +576,135 @@ public class GameRules : NetworkBehaviour
             {
                 Trick[] possible = Tricks(seat.role);
                 seat.task = possible[Random.Range(0, possible.Length)];
-                seat.taskRoom = Random.Range(0, ItemSpawner.Instance.roomNames.Length);
+                seat.taskTarget = Nobody;
+                if (NeedsSomebody(seat.role, seat.task))
+                {
+                    seat.taskTarget = RandomVictim();
+                    if (seat.taskTarget == Nobody) seat.task = Trick.Door;
+                }
                 seat.taskUntil = Now + taskSeconds + (seat.role == Role.Hologram ? 30f : 0f); // holograms have to walk there
             }
         }
 
-        seat.oxygen = Mathf.Max(0f, oxygen);
+        seat.gas = Mathf.Min(100f, gas);
         if (!seat.Equals(seats[index])) seats[index] = seat;
-        if (seat.oxygen > 0f) return;
-        PlayerOf(seat.id).GetComponent<PlayerStats>().ServerDamage(1000f);
-        Die(index, "ran out of air");
+        if (seat.gas >= 100f) Die(index, "was gassed by the ai");
     }
 
     public static Trick[] Tricks(Role role) => role == Role.Hologram
-        ? new[] { Trick.Noise, Trick.Door, Trick.MoveItem, Trick.Trap }
+        ? new[] { Trick.Noise, Trick.Door, Trick.Monster }
         : new[] { Trick.Lights, Trick.Noise, Trick.Door, Trick.Monster };
 
+    /// <summary>A monster is only worth something next to a player, and a hologram has to show itself to somebody.</summary>
+    private static bool NeedsSomebody(Role role, Trick trick) => trick == Trick.Monster || (trick == Trick.Noise && role == Role.Hologram);
+
+    private ulong RandomVictim()
+    {
+        var options = new List<ulong>();
+        for (int i = 0; i < seats.Count; i++) if (seats[i].role == Role.Active && seats[i].alive && BodyOf(seats[i].id) != null) options.Add(seats[i].id);
+        return options.Count == 0 ? Nobody : options[Random.Range(0, options.Count)];
+    }
+
+    /// <summary>The hacked player sends monsters into the room on the screen, a hologram to where it is itself. Everything else happens in the whole house.</summary>
     [ServerRpc(RequireOwnership = false)]
     public void TrickServerRpc(Trick trick, int room, ServerRpcParams rpc = default)
     {
         ulong id = rpc.Receive.SenderClientId;
         int i = IndexOf(id);
         ItemSpawner spots = ItemSpawner.Instance;
-        if (i < 0 || phase.Value != Phase.Hunt || room < 0 || room >= spots.roomNames.Length) return;
+        if (i < 0 || phase.Value != Phase.Hunt) return;
         Seat seat = seats[i];
         if (!seat.alive || !seat.IsPrisoner || Array.IndexOf(Tricks(seat.role), trick) < 0) return;
-        if (nextTrick.TryGetValue(id, out float ready) && Now < ready) return;
-        // A hologram has to be there itself
-        if (seat.role == Role.Hologram && spots.RoomAt(PlayerOf(id).position + Vector3.down) != room) return;
+        if (nextTrick.TryGetValue(id, out float ready) && Now < ready)
+        {
+            Tell(id, "wait a moment...", 1.5f);
+            return;
+        }
+        Vector3 feet = PlayerOf(id).position + Vector3.down;
 
-        nextTrick[id] = Now + trickCooldown;
-        DoTrick(trick, room, seat);
-
-        if (seat.task != trick || seat.taskRoom != room) return;
-        seat.task = Trick.None;
-        seat.oxygen = Mathf.Min(100f, seat.oxygen + 10f);
-        seats[i] = seat;
-        nextTask[id] = Now + Random.Range(minTaskPause, maxTaskPause);
-        Tell(id, "well done... the ai lets you breathe", 4f);
-    }
-
-    private void DoTrick(Trick trick, int room, Seat seat)
-    {
-        ItemSpawner spots = ItemSpawner.Instance;
-        Vector3 place = spots.RandomFloorPoint(room);
+        Transform victim = null;
         switch (trick)
         {
             case Trick.Lights:
+                EffectClientRpc(trick, 0, Vector3.zero);
+                break;
+            case Trick.Noise when seat.role == Role.Hologram:
+                ShowHologram(id, true);
+                nextTrick[id] = Now + trickCooldown;
+                return;
             case Trick.Noise:
-                EffectClientRpc(trick, Random.Range(0, 1000), trick == Trick.Lights ? spots.RoomCenter(room) : place);
+                EffectClientRpc(trick, Random.Range(0, 1000), Vector3.zero);
                 break;
             case Trick.Door:
-                DoorManager.Instance.ToggleNearest(spots.RoomCenter(room));
+                DoorManager.Instance.SlamAll();
                 break;
             case Trick.Monster:
-                MonsterSpawner.Instance.AppearIn(room);
-                break;
-            case Trick.MoveItem:
-                spots.MoveOneFrom(room);
-                EffectClientRpc(Trick.Noise, Random.Range(0, 1000), place);
-                break;
-            case Trick.Trap:
-                traps.Add(PlayerOf(seat.id).position + Vector3.down);
+                if (seat.role == Role.Hologram) victim = Nearest(feet, reach, Nobody, seat.taskTarget);
+                else if (room >= 0 && room < spots.roomNames.Length) victim = SomebodyIn(room, seat.taskTarget);
+                if (victim == null)
+                {
+                    Tell(id, "nobody is close enough there... a monster only makes sense near somebody", 4f);
+                    return;
+                }
+                MonsterSpawner.Instance.SendTo(victim.GetComponent<NetworkObject>());
                 break;
         }
+        nextTrick[id] = Now + trickCooldown;
+        foreach (Bot bot in bots.Values) if (bot != null) bot.Startle(victim == null || bot.transform == victim);
+        CheckTask(i, trick, victim);
+    }
+
+    private Transform SomebodyIn(int room, ulong wanted)
+    {
+        Transform found = null;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            Transform body = seats[i].LooksActive ? BodyOf(seats[i].id) : null;
+            if (body == null || ItemSpawner.Instance.RoomAt(body.position + Vector3.down) != room) continue;
+            if (found == null || seats[i].id == wanted) found = body;
+        }
+        // Right behind the door is close enough too
+        return found != null ? found : Nearest(ItemSpawner.Instance.RoomCenter(room), reach * 0.75f, Nobody, wanted);
+    }
+
+    /// <summary>Was that what the AI wanted?</summary>
+    private void CheckTask(int index, Trick trick, Transform victim)
+    {
+        Seat seat = seats[index];
+        if (seat.task != trick) return;
+        if (seat.taskTarget != Nobody && (victim == null || victim != BodyOf(seat.taskTarget)))
+        {
+            Tell(seat.id, $"that was not close enough to {NameOf(seat.taskTarget)}", 4f);
+            return;
+        }
+        seat.task = Trick.None;
+        seat.gas = Mathf.Max(0f, seat.gas - obeyedGas);
+        seats[index] = seat;
+        nextTask[seat.id] = Now + Random.Range(minTaskPause, maxTaskPause);
+        Tell(seat.id, "well done... the ai lets some gas out", 4f);
+    }
+
+    /// <summary>Server only: holograms are invisible, except for the moment in which they make a sound.</summary>
+    public void ShowHologram(ulong id, bool scream)
+    {
+        int i = IndexOf(id);
+        if (i < 0 || phase.Value != Phase.Hunt || seats[i].role != Role.Hologram || !seats[i].alive) return;
+        Seat seat = seats[i];
+        seat.visibleUntil = Now + 4f;
+        seats[i] = seat;
+        Transform player = PlayerOf(id);
+        if (scream) EffectClientRpc(Trick.Noise, -1, player.position);
+        if (seat.task == Trick.Noise) CheckTask(i, Trick.Noise, Nearest(player.position + Vector3.down, reach, Nobody, seat.taskTarget));
     }
 
     /// <summary>A hologram goes back to its chamber, where it can use the screens.</summary>
     [ServerRpc(RequireOwnership = false)]
     public void HomeServerRpc(ServerRpcParams rpc = default)
     {
-        if (phase.Value == Phase.Hunt && TryGet(rpc.Receive.SenderClientId, out Seat seat) && seat.alive && seat.role == Role.Hologram)
-            MatchManager.Instance.MovePlayer(seat.id, ChamberSpawn(seat.chamber), ChamberRotation(seat.chamber));
+        if (phase.Value == Phase.Hunt && TryGet(rpc.Receive.SenderClientId, out Seat seat) && seat.role == Role.Hologram) SendHome(seat);
     }
 
-    /// <summary>From the screens a hologram appears in any room.</summary>
+    /// <summary>From the screens a hologram goes to any room.</summary>
     [ServerRpc(RequireOwnership = false)]
     public void AppearServerRpc(int room, ServerRpcParams rpc = default)
     {
@@ -612,35 +713,6 @@ public class GameRules : NetworkBehaviour
         Vector3 place = ItemSpawner.Instance.RandomFloorPoint(room), look = ItemSpawner.Instance.RoomCenter(room) - place;
         look.y = 0f;
         MatchManager.Instance.MovePlayer(seat.id, place + Vector3.up * 1.05f, look.sqrMagnitude < 0.1f ? Quaternion.identity : Quaternion.LookRotation(look));
-    }
-
-    /// <summary>Secretly helping. The hacked one lets lamp and portrait at the own door blink, so everyone can see who it is.
-    /// A hologram makes the body of the AI glitch for a moment. The AI notices every time.</summary>
-    [ServerRpc(RequireOwnership = false)]
-    public void HelpServerRpc(ServerRpcParams rpc = default)
-    {
-        ulong id = rpc.Receive.SenderClientId;
-        int i = IndexOf(id);
-        if (i < 0 || phase.Value != Phase.Hunt) return;
-        Seat seat = seats[i];
-        if (!seat.alive || !seat.IsPrisoner || (nextTrick.TryGetValue(id, out float ready) && Now < ready)) return;
-
-        nextTrick[id] = Now + trickCooldown;
-        incidents.TryGetValue(id, out int count);
-        incidents[id] = count + 1;
-        seat.oxygen = Mathf.Max(0f, seat.oxygen - helpCost * (1f + count * 0.5f));
-        seats[i] = seat;
-        if (seat.role == Role.Hacked)
-        {
-            SignClientRpc(id, seat.chamber);
-            TellActive("something is blinking at the portraits in the start hallway...", 8f);
-        }
-        else
-        {
-            SignClientRpc(hackedId.Value, -1);
-            TellActive("a hologram is helping you! watch the others closely, one of them is glitching...", 8f);
-        }
-        Tell(id, "the ai has noticed that... it takes your air", 5f);
     }
 
     // --- Dangers in the house ---
@@ -703,14 +775,14 @@ public class GameRules : NetworkBehaviour
                 return;
             }
         }
-        if (given > 0 && given == Voters) Tie();
+        if (given > 0 && given == Voters) CloseVote();
     }
 
     private void Tie()
     {
         ties++;
         ClearStamps();
-        voteOpensAt.Value = Now + pauseAfterTie;
+        voteOpensAt.Value = Now + pauseAfterDraw;
         TellAll(ties > 1 ? "undecided again... that costs you health" : "undecided... look for more clues and vote again later", 7f);
         if (ties < 2) return;
         for (int i = 0; i < seats.Count; i++)
@@ -719,6 +791,7 @@ public class GameRules : NetworkBehaviour
 
     private void ClearStamps()
     {
+        voteClosesAt.Value = 0f;
         botVotes.Clear();
         for (int i = 0; i < seats.Count; i++)
         {
@@ -731,6 +804,7 @@ public class GameRules : NetworkBehaviour
     private IEnumerator Decide(int chamber)
     {
         deciding = true;
+        voteClosesAt.Value = 0f;
         TryGetChamber(chamber, out Seat suspect);
         chosenChamber.Value = chamber; // the lamp turns green
         TellAll($"you have chosen {NameOf(suspect.id)}...", 4f);
@@ -749,14 +823,18 @@ public class GameRules : NetworkBehaviour
             mistakes++;
             int i = IndexOf(suspect.id);
             suspect.role = Role.Hologram;
-            suspect.oxygen = 100f;
+            suspect.gas = 0f;
             suspect.stamp = -1;
             seats[i] = suspect;
             int more = Random.Range(0, ItemSpawner.Instance.roomNames.Length);
             if (!haunted.Contains(more)) haunted.Add(more);
             voteOpensAt.Value = Now + pauseAfterMistake;
             TellAll($"wrong! {NameOf(suspect.id)} was human... now the ai has them too", 8f);
-            if (!IsBot(suspect.id)) Tell(suspect.id, "they chose you. your body is trapped, you are only a hologram now...", 9f);
+            if (!IsBot(suspect.id))
+            {
+                SendHome(suspect);
+                Tell(suspect.id, "they chose you. your body is trapped, you are only a hologram now...", 9f);
+            }
             yield return new WaitForSeconds(4f); // now this one sits there too
             DoorManager.Instance.SetChamber(chamber, false);
             chosenChamber.Value = -1;
@@ -768,8 +846,18 @@ public class GameRules : NetworkBehaviour
     private void TickVotes()
     {
         if (deciding || VoteOpensIn > 0f) return;
-        // Test players and the AI only follow after a real player has started
-        bool started = false;
+        if (voteClosesAt.Value <= 0f)
+        {
+            voteClosesAt.Value = Now + voteTime;
+            TellActive("the vote is open... go to the portraits in the start hallway", 7f);
+        }
+        if (Now >= voteClosesAt.Value)
+        {
+            CloseVote();
+            return;
+        }
+        // Test players and the AI follow a real player, or go when the time is running out
+        bool started = VoteClosesIn < voteTime * 0.4f;
         for (int i = 0; i < seats.Count; i++) started |= seats[i].stamp >= 0 && !bots.ContainsKey(seats[i].id);
         if (!started) return;
 
@@ -784,6 +872,22 @@ public class GameRules : NetworkBehaviour
                 bot.GoAndStamp(PickSuspect(seat));
             }
         }
+    }
+
+    /// <summary>The time is over: the most stamps decide, even if that is only one.</summary>
+    private void CloseVote()
+    {
+        int best = -1, most = 0;
+        bool draw = false;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            int count = Stamps(seats[i].chamber);
+            if (count == 0 || count < most) continue;
+            draw = count == most;
+            (best, most) = (seats[i].chamber, count);
+        }
+        if (best < 0 || draw) Tie();
+        else StartCoroutine(Decide(best));
     }
 
     /// <summary>Mostly follow the crowd, like people do. The AI never helps against itself.</summary>
@@ -902,7 +1006,15 @@ public class GameRules : NetworkBehaviour
         if (phase.Value >= Phase.Escaped) return;
         phase.Value = result;
         Debug.Log($"[Rules] end: {result}");
-        MatchManager.Instance.EndMatch(resultSeconds);
+        resultUntil = Time.time + resultSeconds;
+    }
+
+    /// <summary>The button on the result screen.</summary>
+    [ServerRpc(RequireOwnership = false)]
+    public void ContinueServerRpc(ServerRpcParams rpc = default)
+    {
+        if (phase.Value < Phase.Escaped || !wantLobby.Add(rpc.Receive.SenderClientId)) return;
+        continued.Value = wantLobby.Count;
     }
 
     // --- Messages and effects ---
@@ -935,9 +1047,8 @@ public class GameRules : NetworkBehaviour
     }
 
     [ClientRpc]
-    private void SignClientRpc(ulong id, int chamber)
-    {
-        if (chamber >= 0) House.Instance.Blink(chamber);
-        else foreach (PlayerCharacter body in FindObjectsByType<PlayerCharacter>(FindObjectsSortMode.None)) if (body.Identity == id) body.Flare();
-    }
+    private void CorpseClientRpc(ulong id, Vector3 floor, float yaw) => House.Instance.AddCorpse(id, floor, yaw);
+
+    [ClientRpc]
+    private void ClearCorpsesClientRpc() => House.Instance.ClearCorpses();
 }

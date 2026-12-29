@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Everything the rules write on the screen: goal, messages, introduction, oxygen and tasks of the prisoners,
+/// Everything the rules write on the screen: goal, messages, introduction, health, the running vote, gas and tasks of the prisoners,
 /// the surveillance screens and the end of a match.
 /// </summary>
 public class RulesUI : MonoBehaviour
@@ -11,8 +11,8 @@ public class RulesUI : MonoBehaviour
 
     [SerializeField] private Font font;
 
-    private static readonly Color Orange = new Color(0.902f, 0.525f, 0f), Red = new Color(0.773f, 0.047f, 0.047f), Blue = new Color(0.45f, 0.75f, 1f), Green = new Color(0.169f, 0.635f, 0f);
-    private static readonly string[] TrickTexts = { "", "flicker the lights", "make a noise", "slam a door", "send a monster", "move an item", "set a trap" };
+    private static readonly Color Orange = new Color(0.902f, 0.525f, 0f), Red = new Color(0.773f, 0.047f, 0.047f), Blue = new Color(0.45f, 0.75f, 1f), Green = new Color(0.169f, 0.635f, 0f), Gas = new Color(0.72f, 0.8f, 0.3f);
+    private static readonly string[] TrickTexts = { "", "flicker all lights", "make a creepy noise", "slam all doors", "send a monster" };
 
     private string message = "";
     private float messageUntil;
@@ -21,10 +21,10 @@ public class RulesUI : MonoBehaviour
     // Surveillance
     private const float Gap = 14f;
     private static readonly string[] Floors = { "basement", "ground floor", "upper floor" };
-    private static readonly string[] TrickDone = { "", "the lights flicker", "something is heard", "a door slams", "a monster appears", "an item has disappeared", "your trap is set" };
+    private static readonly string[] TrickDone = { "", "all lights flicker", "the whole house can hear it", "every door slams", "a monster is on its way" };
     private bool watching, enlarged, renderSelected;
     private int room, nextCamera, toggledFrame = -1, ownMask;
-    private float nextShot, trickReady, nextMotion;
+    private float nextShot, trickReady, nextMotion, outsideSince = -1f;
     private Camera eye;
     private Transform ears;
     private readonly Dictionary<int, RenderTexture> pictures = new Dictionary<int, RenderTexture>();
@@ -58,6 +58,10 @@ public class RulesUI : MonoBehaviour
 
     /// <summary>In front of the screens the keys belong to them.</summary>
     public static bool Watching => current != null && current.watching;
+
+    /// <summary>The result is on the screen: nothing works any more except the button to the lobby.</summary>
+    public static bool MatchOver => current != null && current.over;
+    private bool over, continues;
 
     public static void Show(string text, float seconds)
     {
@@ -100,9 +104,11 @@ public class RulesUI : MonoBehaviour
     void Update()
     {
         UpdateMonitors();
+        UpdateEnd();
         if (!Playing || !Rules.TryGetLocal(out GameRules.Seat me))
         {
             if (watching) SetWatching(false);
+            outsideSince = -1f;
             for (int i = 0; i < learned.Length; i++) learned[i] = false;
             introSkipped = false;
             for (int i = 0; i < had.Length; i++) had[i] = false;
@@ -114,9 +120,11 @@ public class RulesUI : MonoBehaviour
         for (int i = 0; i < had.Length; i++) had[i] |= InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.HasItemOfType(Needed[i]);
         bool hunt = Rules.CurrentPhase == GameRules.Phase.Hunt;
         bool dead = !me.alive && Rules.CurrentPhase < GameRules.Phase.Escaped;
-        // The dead keep watching, after a moment on the floor
-        if (dead && !watching && PlayerStats.LocalInstance.IsDead && Time.time > messageUntil) SetWatching(true);
-        if (watching && !dead && !(hunt && me.IsPrisoner)) SetWatching(false);
+        bool canWatch = dead || (hunt && me.IsPrisoner);
+        if (watching && !canWatch) SetWatching(false);
+        if (!GameRules.LocalIsFree && InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.IsOpen) InventoryManager.LocalInstance.SetInventoryOpen(false);
+        KeepInside(me, hunt, dead);
+        if (canWatch) UpdateMotion();
         if (PauseMenuUI.IsOpen || LobbyUI.UsesKeys) return;
 
         if (watching)
@@ -127,9 +135,9 @@ public class RulesUI : MonoBehaviour
             int step = (Input.GetKeyDown(KeyCode.RightArrow) || Keys.Down(GameKey.Right) ? 1 : 0) - (Input.GetKeyDown(KeyCode.LeftArrow) || Keys.Down(GameKey.Left) ? 1 : 0);
             if (step != 0) Select((room + step + count) % count);
             UpdatePictures();
-            if (Keys.Down(GameKey.Interact) && !dead) SetWatching(false);
+            if (Keys.Down(GameKey.Interact)) SetWatching(false);
         }
-        else if (hunt && me.alive && me.IsPrisoner && InOwnChamber(me) && Keys.Down(GameKey.Interact)) SetWatching(true);
+        else if (canWatch && InOwnChamber(me) && Keys.Down(GameKey.Interact)) SetWatching(true);
 
         // A hologram is back at its screens at any time
         if (hunt && me.alive && me.role == GameRules.Role.Hologram && Keys.Down(GameKey.Home) && Time.time > homeReady)
@@ -145,7 +153,7 @@ public class RulesUI : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Alpha1)) Appear();
             return;
         }
-        for (int i = 0; i <= GameRules.Tricks(me.role).Length; i++)
+        for (int i = 0; i < GameRules.Tricks(me.role).Length; i++)
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i)) UsePower(me, i);
     }
 
@@ -159,38 +167,72 @@ public class RulesUI : MonoBehaviour
 
     private static int HologramRoom => ItemSpawner.Instance.RoomAt(FPSController.LocalInstance.transform.position + Vector3.down);
 
-    /// <summary>Tricks for the AI in the selected room, or where the hologram stands. The last one secretly helps.</summary>
     private void UsePower(GameRules.Seat me, int index)
     {
         if (Time.time < trickReady) return;
-        GameRules.Trick[] tricks = GameRules.Tricks(me.role);
-        if (index == tricks.Length)
+        GameRules.Trick trick = GameRules.Tricks(me.role)[index];
+        // Whether a monster finds somebody is decided by the server, it answers itself
+        if (trick != GameRules.Trick.Monster) Show(me.role == GameRules.Role.Hologram && trick == GameRules.Trick.Noise ? "for a moment they can see you..." : TrickDone[(int)trick], 3f);
+        Rules.TrickServerRpc(trick, room);
+        trickReady = Time.time + (trick == GameRules.Trick.Monster ? 1.5f : 5.2f);
+    }
+
+    private static string TaskText(GameRules.Seat me)
+    {
+        string who = me.taskTarget == GameRules.Nobody ? "" : GameRules.NameOf(me.taskTarget);
+        return me.task == GameRules.Trick.Monster ? $"send a monster to {who}" : me.task == GameRules.Trick.Noise && me.role == GameRules.Role.Hologram ? $"scare {who}" : TrickTexts[(int)me.task];
+    }
+
+    private static string TrickText(GameRules.Role role, GameRules.Trick trick) =>
+        trick == GameRules.Trick.Noise && role == GameRules.Role.Hologram ? "show yourself and scream" : TrickTexts[(int)trick];
+
+    /// <summary>The body of the player the AI is interested in, null if it is not in the house.</summary>
+    private PlayerCharacter FindTarget(GameRules.Seat me)
+    {
+        if (me.taskTarget == GameRules.Nobody) return null;
+        foreach (PlayerCharacter body in bodies) if (body != null && body.Identity == me.taskTarget) return body;
+        return null;
+    }
+
+    /// <summary>The dead and the hacked player cannot leave their chamber, not even while its door is open.</summary>
+    private void KeepInside(GameRules.Seat me, bool hunt, bool dead)
+    {
+        bool locked = (dead && !PlayerStats.LocalInstance.IsDead) || (hunt && me.role == GameRules.Role.Hacked);
+        if (!locked || InOwnChamber(me)) outsideSince = -1f;
+        else if (outsideSince < 0f) outsideSince = Time.time;
+        else if (Time.time > outsideSince + 0.7f)
         {
-            Rules.HelpServerRpc();
+            outsideSince = -1f;
+            FPSController.LocalInstance.Teleport(Rules.ChamberSpawn(me.chamber), FPSController.LocalInstance.transform.rotation);
         }
-        else
+    }
+
+    // --- After the match ---
+
+    private void UpdateEnd()
+    {
+        bool now = Playing && Rules.CurrentPhase >= GameRules.Phase.Escaped;
+        FPSController player = FPSController.LocalInstance;
+        if (now != over)
         {
-            int here = me.role == GameRules.Role.Hologram ? HologramRoom : room;
-            if (here < 0)
-            {
-                Show("this only works inside a room", 2.5f);
-                return;
-            }
-            Show($"{TrickDone[(int)tricks[index]]} in the {House.RoomName(here)}", 3f);
-            Rules.TrickServerRpc(tricks[index], here);
+            over = now;
+            continues = false;
+            if (now && InventoryManager.LocalInstance != null) InventoryManager.LocalInstance.SetInventoryOpen(false);
+            if (player != null && !PauseMenuUI.IsOpen) player.SetMenuOpen(now);
         }
-        trickReady = Time.time + 5.2f;
+        // Closing the pause menu takes the mouse away
+        else if (now && player != null && !PauseMenuUI.IsOpen && Cursor.lockState != CursorLockMode.None) player.SetMenuOpen(true);
     }
 
     // --- Surveillance ---
 
-    /// <summary>A hologram sees a little in the dark, only on its own screen.</summary>
+    /// <summary>A hologram sees in the dark, only on its own screen.</summary>
     private void HologramSight(Camera camera)
     {
         if (!Playing || camera != Camera.main || !Rules.TryGetLocal(out GameRules.Seat me) || me.role != GameRules.Role.Hologram || !me.alive) return;
         darkness = RenderSettings.ambientLight;
         changedSight = camera;
-        RenderSettings.ambientLight = new Color(0.13f, 0.2f, 0.34f);
+        RenderSettings.ambientLight = new Color(0.4f, 0.55f, 0.78f);
     }
 
     private Camera changedSight;
@@ -240,16 +282,19 @@ public class RulesUI : MonoBehaviour
         if (HausLichter.Instance != null) HausLichter.Instance.blick = middle;
     }
 
+    private void UpdateMotion()
+    {
+        if (Time.time < nextMotion) return;
+        nextMotion = Time.time + 0.5f;
+        motion.Clear();
+        bodies = FindObjectsByType<PlayerCharacter>(FindObjectsSortMode.None);
+        foreach (PlayerCharacter body in bodies)
+            if (Rules.TryGet(body.Identity, out GameRules.Seat seat) && seat.LooksActive) motion.Add(ItemSpawner.Instance.RoomAt(body.transform.position + Vector3.down));
+    }
+
     /// <summary>One camera after the other, the selected one every second time. That is enough and does not slow down the game.</summary>
     private void UpdatePictures()
     {
-        if (Time.time >= nextMotion)
-        {
-            nextMotion = Time.time + 0.5f;
-            motion.Clear();
-            bodies = FindObjectsByType<PlayerCharacter>(FindObjectsSortMode.None);
-            foreach (PlayerCharacter body in bodies) motion.Add(ItemSpawner.Instance.RoomAt(body.transform.position + Vector3.down));
-        }
         if (Time.time < nextShot || shown.Count == 0) return;
         nextShot = Time.time + 0.04f;
         renderSelected = !renderSelected;
@@ -382,21 +427,25 @@ public class RulesUI : MonoBehaviour
             DrawDesk(me, width);
             return;
         }
-        if (Rules.CurrentPhase >= GameRules.Phase.Escaped)
+        if (over)
         {
             DrawEnd(width, middle);
             return;
         }
+        if (me.IsPrisoner && InOwnChamber(me)) DrawHaze(me, width, 1f);
         if (Time.time < messageUntil) Label(new Rect(middle - 460f, 225f, 920f, 90f), message, 28, Fade(Color.white, messageUntil - Time.time), TextAnchor.UpperCenter);
 
         bool bagOpen = InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.IsOpen;
         if (bagOpen) return;
         if (Rules.CurrentPhase == GameRules.Phase.Keys && !introSkipped && InOwnChamber(me)) DrawIntro();
         else DrawGoal(me);
-        if (Rules.CurrentPhase == GameRules.Phase.Hunt && me.alive && me.IsPrisoner)
+        DrawBar(me, middle);
+        DrawVote(me, width);
+        DrawElevatorHint(me, middle);
+        if (Rules.CurrentPhase == GameRules.Phase.Hunt && (!me.alive || me.IsPrisoner))
         {
-            DrawPrisoner(me, width);
-            if (me.role == GameRules.Role.Hologram) DrawTaskMarker(me, width, scale);
+            if (me.alive) DrawPrisoner(me, width);
+            if (me.alive && me.role == GameRules.Role.Hologram) DrawTaskMarker(me, width, scale);
             if (InOwnChamber(me)) Label(new Rect(middle - 400f, 800f, 800f, 50f), $"[{Keys.Label(GameKey.Interact)}] sit down at your screens", 32, Orange, TextAnchor.MiddleCenter);
         }
         DrawPortraitHint(me, middle);
@@ -419,19 +468,20 @@ public class RulesUI : MonoBehaviour
                 break;
             case GameRules.Phase.Hunt when !me.alive:
                 text = "you are dead";
-                more = "you can only watch...";
+                more = InOwnChamber(me) ? me.IsPrisoner ? "your body is still sitting there... you can only watch the others now" : "you can only watch the others now" : "";
                 break;
             case GameRules.Phase.Hunt when me.role == GameRules.Role.Active:
                 text = "who is not human?";
-                more = Rules.VoteOpensIn > 0f ? $"voting opens in {Clock(Rules.VoteOpensIn)}" : $"stamp a portrait in the start hallway, {Rules.StampsNeeded} stamps decide";
+                more = Rules.VoteOpensIn > 0f ? $"next vote in {Clock(Rules.VoteOpensIn)}" : $"stamp a portrait in the start hallway, {Rules.StampsNeeded} stamps decide at once";
                 if (MatchManager.Instance.PowerOut) more += "\nrepair a generator in the basement";
                 break;
             case GameRules.Phase.Escape when me.alive:
                 bool below = House.IsInHall(FPSController.LocalInstance.transform.position);
                 int elevator = Rules.Elevator(me.chamber);
                 text = me.role == GameRules.Role.Escaped ? "you are free!" : "escape!";
-                more = me.role == GameRules.Role.Escaped ? "wait for the others" : below
-                    ? Rules.ExitOpen ? "through the big door and up the stairs!" : Rules.ExitCounting ? $"the exit opens when everyone is here, or in {Clock(Rules.ExitOpensIn)}" : ""
+                more = me.role == GameRules.Role.Escaped ? "wait for the others" : Rules.ExitOpen && (below || elevator == 3)
+                    ? "through the big door, up the stairs and along the path into the forest!" : below
+                    ? Rules.ExitCounting ? $"the exit opens when everyone is here, or in {Clock(Rules.ExitOpensIn)}" : ""
                     : elevator == 0 ? InOwnChamber(me) ? "open the elevator with your key" : "go to your own chamber" : elevator == 1 ? "step into the elevator" : "";
                 break;
         }
@@ -445,51 +495,101 @@ public class RulesUI : MonoBehaviour
         {
             $"[{Keys.Label(GameKey.Voice)}] make a sound", $"[{Keys.Label(GameKey.Chat)}] write in the chat",
             $"[{Keys.Label(GameKey.Forward)}{Keys.Label(GameKey.Left)}{Keys.Label(GameKey.Back)}{Keys.Label(GameKey.Right)}] walk   [{Keys.Label(GameKey.Crouch)}] sneak",
-            $"[{Keys.Label(GameKey.Interact)}] use things, like the door", $"[{Keys.Label(GameKey.Dance)}] choose a dance"
+            $"walk against the door to open it   [{Keys.Label(GameKey.Interact)}] use things", $"[{Keys.Label(GameKey.Dance)}] choose a dance"
         };
-        Fill(new Rect(28f, 28f, 420f, 300f), new Color(0f, 0f, 0f, 0.55f));
+        Fill(new Rect(28f, 28f, 470f, 300f), new Color(0f, 0f, 0f, 0.55f));
         Label(new Rect(48f, 40f, 400f, 40f), "your chamber", 28, Color.white, TextAnchor.UpperLeft);
         for (int i = 0; i < lines.Length; i++)
         {
             Fill(new Rect(50f, 95f + i * 34f, 14f, 14f), learned[i] ? Green : new Color(1f, 1f, 1f, 0.25f));
-            Label(new Rect(78f, 88f + i * 34f, 370f, 30f), lines[i], 20, learned[i] ? new Color(1f, 1f, 1f, 0.5f) : Color.white, TextAnchor.UpperLeft);
+            Label(new Rect(78f, 88f + i * 34f, 420f, 30f), lines[i], 20, learned[i] ? new Color(1f, 1f, 1f, 0.5f) : Color.white, TextAnchor.UpperLeft);
         }
-        Label(new Rect(48f, 262f, 390f, 60f), "once you leave there is no way back in\n[backspace] skip", 17, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
+        Label(new Rect(48f, 262f, 440f, 60f), "the elevator is locked, you need your key\nonce you leave there is no way back in   [backspace] skip", 17, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
+    }
+
+    /// <summary>Health of the living, gas in the chamber of the prisoners. Always in the middle at the bottom.</summary>
+    private void DrawBar(GameRules.Seat me, float middle)
+    {
+        PlayerStats stats = PlayerStats.LocalInstance;
+        if (!me.alive || stats == null) return;
+        float amount = me.IsPrisoner ? me.gas / 100f : Mathf.Clamp01(stats.CurrentHealth.Value / stats.MaxHealth);
+        Color color = me.IsPrisoner ? me.gas > 70f ? Red : Gas : stats.GetHealthStatusColor();
+        Rect bar = new Rect(middle - 180f, 972f, 360f, 16f);
+        Label(new Rect(bar.x, 938f, 200f, 30f), me.IsPrisoner ? "gas in your chamber" : "health", 18, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleLeft);
+        Label(new Rect(bar.xMax - 120f, 938f, 120f, 30f), $"{Mathf.CeilToInt(amount * 100f)}", 20, color, TextAnchor.MiddleRight);
+        Fill(new Rect(bar.x - 2f, bar.y - 2f, bar.width + 4f, bar.height + 4f), new Color(1f, 1f, 1f, 0.55f));
+        Fill(bar, new Color(0.03f, 0.03f, 0.04f, 0.95f));
+        Fill(new Rect(bar.x, bar.y, bar.width * amount, bar.height), color);
+    }
+
+    /// <summary>Time left and who has already voted. For whom can be seen at the portraits.</summary>
+    private void DrawVote(GameRules.Seat me, float width)
+    {
+        float left = Rules.VoteClosesIn;
+        if (left <= 0f || me.role != GameRules.Role.Active || !me.alive || Rules.CurrentPhase != GameRules.Phase.Hunt) return;
+        int voters = Rules.Voters, line = 0, done = 0;
+        for (int i = 0; i < Rules.Count; i++) if (Rules.Get(i).LooksActive && Rules.Get(i).stamp >= 0) done++;
+        Rect box = new Rect(width - 330f, 90f, 290f, 92f + voters * 32f);
+        Color hot = left < 30f ? Red : Orange;
+        Fill(box, new Color(0.02f, 0.02f, 0.03f, 0.72f));
+        Fill(new Rect(box.x, box.y, box.width, 3f), hot);
+        Label(new Rect(box.x + 18f, box.y + 12f, 160f, 34f), "vote now", 24, Color.white, TextAnchor.MiddleLeft);
+        Label(new Rect(box.xMax - 118f, box.y + 12f, 100f, 34f), Clock(left), 26, hot, TextAnchor.MiddleRight);
+        Label(new Rect(box.x + 18f, box.y + 44f, 250f, 26f), $"{done} of {voters} have voted", 17, new Color(1f, 1f, 1f, 0.6f), TextAnchor.MiddleLeft);
+        for (int i = 0; i < Rules.Count; i++)
+        {
+            GameRules.Seat seat = Rules.Get(i);
+            if (!seat.LooksActive) continue;
+            float y = box.y + 78f + line++ * 32f;
+            bool voted = seat.stamp >= 0;
+            Fill(new Rect(box.x + 18f, y + 8f, 14f, 14f), voted ? Green : new Color(1f, 1f, 1f, 0.22f));
+            Label(new Rect(box.x + 44f, y, 150f, 30f), seat.id == me.id ? "you" : GameRules.NameOf(seat.id), 20, voted ? Color.white : new Color(1f, 1f, 1f, 0.65f), TextAnchor.MiddleLeft);
+            Label(new Rect(box.xMax - 118f, y, 100f, 30f), voted ? "voted" : "...", 17, voted ? new Color(0.45f, 0.9f, 0.3f) : new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleRight);
+        }
+    }
+
+    private void DrawElevatorHint(GameRules.Seat me, float middle)
+    {
+        bool start = Rules.CurrentPhase == GameRules.Phase.Keys;
+        if (!me.alive || !(start || Rules.CurrentPhase == GameRules.Phase.Escape) || Rules.Elevator(me.chamber) != 0 || House.Instance == null) return;
+        Vector3 way = House.Instance.CabinFloor(me.chamber, false) - FPSController.LocalInstance.transform.position + Vector3.up;
+        if (way.magnitude > 2.4f) return;
+        bool key = !start && InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.HasItemOfType(ItemType.Key);
+        Label(new Rect(middle - 400f, 800f, 800f, 50f), key ? $"[{Keys.Label(GameKey.Interact)}] unlock the elevator with your key" : "the elevator is locked. you need your key", 30, key ? Color.white : Orange, TextAnchor.MiddleCenter);
+    }
+
+    /// <summary>What the gas does to the eyes.</summary>
+    private static void DrawHaze(GameRules.Seat me, float width, float strength)
+    {
+        float amount = Mathf.Clamp01(me.gas / 100f);
+        Fill(new Rect(0f, 0f, width, 1024f), new Color(0.42f, 0.48f, 0.27f, strength * Mathf.Pow(amount, 1.4f) * (0.5f + 0.06f * Mathf.Sin(Time.time * 1.3f))));
     }
 
     private void DrawPrisoner(GameRules.Seat me, float width)
     {
+        bool ghost = me.role == GameRules.Role.Hologram;
         float x = width - 400f, y = 90f;
-        Fill(new Rect(x - 20f, y - 14f, 390f, 330f), new Color(0f, 0f, 0f, 0.6f));
-        Label(new Rect(x, y, 200f, 30f), "oxygen", 22, Color.white, TextAnchor.UpperLeft);
-        Label(new Rect(x + 150f, y, 200f, 30f), $"{Mathf.CeilToInt(me.oxygen)}%", 22, me.oxygen < 30f ? Red : Blue, TextAnchor.UpperRight);
-        Fill(new Rect(x, y + 34f, 350f, 12f), new Color(1f, 1f, 1f, 0.15f));
-        Fill(new Rect(x, y + 34f, 3.5f * me.oxygen, 12f), me.oxygen < 30f ? Red : Blue);
-
+        Fill(new Rect(x - 20f, y - 14f, 390f, ghost ? 252f : 120f), new Color(0.02f, 0.02f, 0.03f, 0.72f));
         if (me.task != GameRules.Trick.None)
         {
-            Label(new Rect(x, y + 62f, 350f, 30f), "the ai wants:", 18, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
-            Label(new Rect(x, y + 84f, 360f, 30f), $"{TrickTexts[(int)me.task]} in the {House.RoomName(me.taskRoom)}", 20, Orange, TextAnchor.UpperLeft);
-            Label(new Rect(x + 150f, y + 62f, 200f, 30f), Clock(Mathf.Max(0f, me.taskUntil - Rules.Now)), 18, Orange, TextAnchor.UpperRight);
+            Label(new Rect(x, y, 250f, 30f), "the ai wants you to", 18, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
+            Label(new Rect(x + 150f, y, 200f, 30f), Clock(Mathf.Max(0f, me.taskUntil - Rules.Now)), 20, Orange, TextAnchor.UpperRight);
+            Label(new Rect(x, y + 24f, 360f, 34f), TaskText(me), 23, Orange, TextAnchor.UpperLeft);
         }
-        else Label(new Rect(x, y + 72f, 350f, 30f), "the ai is thinking...", 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
+        else Label(new Rect(x, y + 10f, 350f, 30f), "the ai is thinking...", 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
 
-        if (me.role == GameRules.Role.Hacked && !watching)
+        if (!ghost)
         {
-            Label(new Rect(x, y + 130f, 350f, 60f), "control the house from your screens", 18, Color.white, TextAnchor.UpperLeft);
+            Label(new Rect(x, y + 66f, 350f, 30f), "control the house from your screens", 18, Color.white, TextAnchor.UpperLeft);
             return;
         }
         GameRules.Trick[] tricks = GameRules.Tricks(me.role);
         float alpha = Time.time < trickReady ? 0.3f : 1f;
-        for (int i = 0; i <= tricks.Length; i++)
-            Label(new Rect(x, y + 126f + i * 27f, 350f, 30f), $"[{i + 1}] {(i == tricks.Length ? "help: expose the ai" : TrickTexts[(int)tricks[i]])}", 18,
-                i == tricks.Length ? Fade(Green, alpha) : new Color(1f, 1f, 1f, alpha), TextAnchor.UpperLeft);
-        if (me.role == GameRules.Role.Hologram)
-        {
-            int here = HologramRoom;
-            Label(new Rect(x, y + 290f, 350f, 30f), $"[{Keys.Label(GameKey.Home)}] back to your screens", 17, Orange, TextAnchor.UpperLeft);
-            Label(new Rect(x, y + 266f, 350f, 30f), here >= 0 ? $"you are in the {House.RoomName(here)}" : "you are in the hallway", 17, Blue, TextAnchor.UpperLeft);
-        }
+        for (int i = 0; i < tricks.Length; i++)
+            Label(new Rect(x, y + 74f + i * 28f, 350f, 30f), $"[{i + 1}] {TrickText(me.role, tricks[i])}", 19, new Color(1f, 1f, 1f, alpha), TextAnchor.UpperLeft);
+        int here = HologramRoom;
+        Label(new Rect(x, y + 170f, 350f, 30f), me.visibleUntil > Rules.Now ? "they can see you!" : here >= 0 ? $"nobody sees you. {House.RoomName(here)}" : "nobody sees you. hallway", 17, me.visibleUntil > Rules.Now ? Orange : Blue, TextAnchor.UpperLeft);
+        Label(new Rect(x, y + 196f, 350f, 30f), $"[{Keys.Label(GameKey.Home)}] back to your screens", 17, new Color(1f, 1f, 1f, 0.7f), TextAnchor.UpperLeft);
     }
 
     private void DrawPortraitHint(GameRules.Seat me, float middle)
@@ -506,27 +606,28 @@ public class RulesUI : MonoBehaviour
         }
     }
 
-    /// <summary>Shows a hologram where the AI wants it to go, and there which key to press.</summary>
+    /// <summary>Shows a hologram where to find the player, and there which key to press.</summary>
     private void DrawTaskMarker(GameRules.Seat me, float width, float scale)
     {
-        if (me.task == GameRules.Trick.None) return;
-        if (HologramRoom == me.taskRoom)
+        PlayerCharacter target = me.task == GameRules.Trick.None ? null : FindTarget(me);
+        Vector3 own = FPSController.LocalInstance.transform.position;
+        bool there = me.task != GameRules.Trick.None && (me.taskTarget == GameRules.Nobody || (target != null && Mathf.Abs(target.transform.position.y - own.y) < 1.6f && Vector3.Distance(target.transform.position, own) < 7f));
+        if (there)
         {
-            Rect box = new Rect(width * 0.5f - 260f, 780f, 520f, 64f);
+            Rect box = new Rect(width * 0.5f - 280f, 780f, 560f, 64f);
             Fill(box, new Color(0f, 0f, 0f, 0.7f));
-            Label(box, $"[{System.Array.IndexOf(GameRules.Tricks(me.role), me.task) + 1}] {TrickTexts[(int)me.task]}", 32, Orange, TextAnchor.MiddleCenter);
+            Label(box, $"[{System.Array.IndexOf(GameRules.Tricks(me.role), me.task) + 1}] {TaskText(me)}", 30, Orange, TextAnchor.MiddleCenter);
             return;
         }
-        Camera own = Camera.main;
-        if (own == null) return;
-        Vector3 goal = ItemSpawner.Instance.RoomCenter(me.taskRoom) + Vector3.up * 1.3f, feet = FPSController.LocalInstance.transform.position + Vector3.down;
-        Vector3 point = own.WorldToScreenPoint(goal) / scale;
+        if (target == null || Camera.main == null) return;
+        Vector3 goal = target.transform.position + Vector3.up * 0.4f;
+        Vector3 point = Camera.main.WorldToScreenPoint(goal) / scale;
         if (point.z < 0f) point = new Vector3(width - point.x, 0f, 0f);
         float x = Mathf.Clamp(point.x, 130f, width - 130f), y = Mathf.Clamp(1024f - point.y, 440f, 900f);
-        float up = goal.y - 1.3f - feet.y;
+        float up = target.transform.position.y - own.y;
         string floor = up > 1.8f ? "  upstairs" : up < -1.8f ? "  downstairs" : "";
         Fill(new Rect(x - 7f, y - 34f, 14f, 14f), Orange);
-        Label(new Rect(x - 200f, y - 16f, 400f, 30f), $"{House.RoomName(me.taskRoom)}   {Vector3.Distance(goal, feet):F0} m{floor}", 20, Orange, TextAnchor.MiddleCenter);
+        Label(new Rect(x - 200f, y - 16f, 400f, 30f), $"{GameRules.NameOf(me.taskTarget)}   {Vector3.Distance(goal, own):F0} m{floor}", 20, Orange, TextAnchor.MiddleCenter);
     }
 
     /// <summary>The desk of the hacked player: all cameras of a floor at once, and buttons for what the house should do.</summary>
@@ -571,57 +672,60 @@ public class RulesUI : MonoBehaviour
         if (Time.time < messageUntil) Label(new Rect(40f, 905f, width - 500f, 80f), message, 28, Fade(Color.white, messageUntil - Time.time), TextAnchor.UpperCenter);
 
         float x = width - 420f;
+        if (Button(new Rect(x, 822f, 380f, 58f), $"[{Keys.Label(GameKey.Interact)}]  stand up", new Color(1f, 1f, 1f, 0.8f), true)) SetWatching(false);
         if (!working)
         {
             Label(new Rect(x, 100f, 380f, 80f), "you are dead\nyou can only watch...", 24, new Color(1f, 1f, 1f, 0.7f), TextAnchor.UpperLeft);
             return;
         }
-        Color air = me.oxygen < 30f ? Red : Blue;
-        Label(new Rect(x, 36f, 200f, 34f), "oxygen", 24, Color.white, TextAnchor.UpperLeft);
-        Label(new Rect(x + 90f, 36f, 100f, 34f), $"{Mathf.CeilToInt(me.oxygen)}%", 24, air, TextAnchor.UpperLeft);
+        Color air = me.gas > 70f ? Red : Gas;
+        Label(new Rect(x, 36f, 260f, 34f), "gas in your chamber", 22, Color.white, TextAnchor.UpperLeft);
+        Label(new Rect(x + 280f, 36f, 100f, 34f), $"{Mathf.CeilToInt(me.gas)}%", 24, air, TextAnchor.UpperRight);
         Fill(new Rect(x, 74f, 380f, 12f), new Color(1f, 1f, 1f, 0.15f));
-        Fill(new Rect(x, 74f, 3.8f * me.oxygen, 12f), air);
+        Fill(new Rect(x, 74f, 3.8f * me.gas, 12f), air);
 
+        bool ghost = me.role == GameRules.Role.Hologram;
         Rect task = new Rect(x, 104f, 380f, 104f);
         if (me.task != GameRules.Trick.None)
         {
-            if (Button(task, "", Orange, true)) Select(me.taskRoom);
+            Fill(new Rect(task.x - 2f, task.y - 2f, task.width + 4f, task.height + 4f), Orange);
+            Fill(task, new Color(0.03f, 0.025f, 0.01f));
             Label(new Rect(x + 14f, 110f, 260f, 28f), "the ai wants you to", 18, new Color(1f, 1f, 1f, 0.7f), TextAnchor.UpperLeft);
             Label(new Rect(x + 246f, 110f, 120f, 28f), Clock(Mathf.Max(0f, me.taskUntil - Rules.Now)), 20, Orange, TextAnchor.UpperRight);
-            Label(new Rect(x + 14f, 136f, 356f, 32f), $"{TrickTexts[(int)me.task]}: {House.RoomName(me.taskRoom)}", 21, Orange, TextAnchor.UpperLeft);
-            Label(new Rect(x + 14f, 172f, 356f, 28f), room == me.taskRoom ? "press the marked button" : "click here to show this room", 17, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
+            Label(new Rect(x + 14f, 136f, 356f, 32f), TaskText(me), 22, Orange, TextAnchor.UpperLeft);
+            PlayerCharacter target = FindTarget(me);
+            float high = target == null ? 0f : target.transform.position.y - 1f;
+            string where = Floors[high < -1.5f ? 0 : high < 2f ? 1 : 2];
+            Label(new Rect(x + 14f, 172f, 356f, 28f), me.taskTarget == GameRules.Nobody ? "press the marked button" : target == null ? "" : $"find {GameRules.NameOf(me.taskTarget)} on the cameras: {where}", 17, new Color(1f, 1f, 1f, 0.65f), TextAnchor.UpperLeft);
         }
         else Label(task, "the ai is thinking...", 22, new Color(1f, 1f, 1f, 0.6f), TextAnchor.MiddleLeft);
 
-        Label(new Rect(x, 222f, 380f, 34f), $"in the {House.RoomName(room)}", 24, pale, TextAnchor.UpperLeft);
-        GameRules.Trick[] tricks = GameRules.Tricks(me.role);
-        bool ready = Time.time >= trickReady, ghost = me.role == GameRules.Role.Hologram;
+        bool ready = Time.time >= trickReady;
         if (ghost)
         {
             // Holograms have to be there themselves
-            if (Button(new Rect(x, 264f, 380f, 58f), "[1]  appear in this room", me.task != GameRules.Trick.None && room == me.taskRoom ? Orange : Color.white, true)) Appear();
-            Label(new Rect(x, 332f, 380f, 200f), $"there you can scare the others:\nnoises, doors, items and traps\n\n[{Keys.Label(GameKey.Home)}] always brings you back to these screens", 18, new Color(1f, 1f, 1f, 0.65f), TextAnchor.UpperLeft);
-            tricks = new GameRules.Trick[0];
+            if (Button(new Rect(x, 264f, 380f, 58f), $"[1]  go to the {House.RoomName(room)}", me.task != GameRules.Trick.None ? Orange : Color.white, true)) Appear();
+            Label(new Rect(x, 336f, 380f, 220f), $"nobody can see you there, until you show yourself and scream\n\n[{Keys.Label(GameKey.Home)}] always brings you back to these screens", 18, new Color(1f, 1f, 1f, 0.65f), TextAnchor.UpperLeft);
         }
-        for (int i = 0; i < tricks.Length; i++)
+        else
         {
-            bool wanted = me.task == tricks[i] && room == me.taskRoom;
-            if (Button(new Rect(x, 264f + i * 68f, 380f, 58f), $"[{i + 1}]  {TrickTexts[(int)tricks[i]]}", wanted ? Orange : Color.white, ready)) UsePower(me, i);
+            GameRules.Trick[] tricks = GameRules.Tricks(me.role);
+            for (int i = 0; i < tricks.Length; i++)
+            {
+                string text = tricks[i] == GameRules.Trick.Monster ? $"[{i + 1}]  send a monster: {House.RoomName(room)}" : $"[{i + 1}]  {TrickTexts[(int)tricks[i]]}";
+                if (Button(new Rect(x, 236f + i * 68f, 380f, 58f), text, me.task == tricks[i] ? Orange : Color.white, ready)) UsePower(me, i);
+            }
+            if (!ready) Label(new Rect(x, 512f, 380f, 30f), $"ready again in {Mathf.CeilToInt(trickReady - Time.time)}", 18, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperCenter);
+            Label(new Rect(x, 550f, 380f, 120f), "lights, noises and doors work in the whole house. a monster needs somebody in the selected room", 17, new Color(1f, 1f, 1f, 0.55f), TextAnchor.UpperLeft);
         }
-        if (!ready) Label(new Rect(x, 540f, 380f, 30f), $"ready again in {Mathf.CeilToInt(trickReady - Time.time)}", 18, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperCenter);
-        int help = GameRules.Tricks(me.role).Length;
-        if (Button(new Rect(x, 590f, 380f, 58f), ghost ? "help: expose the ai" : $"[{help + 1}]  help: reveal yourself", new Color(0.35f, 0.9f, 0.2f), ready)) UsePower(me, help);
-        Label(new Rect(x, 656f, 380f, 110f), ghost ? "the body of the ai glitches for 3 seconds, whoever looks at it knows the truth. costs a lot of oxygen"
-            : "your lamp and portrait in the start hallway blink, everyone gets a hint to look there. costs a lot of oxygen", 16, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
-        if (Button(new Rect(x, 822f, 380f, 58f), $"[{Keys.Label(GameKey.Interact)}]  stand up", new Color(1f, 1f, 1f, 0.8f), true)) SetWatching(false);
+        if (me.IsPrisoner) DrawHaze(me, width, 0.55f);
     }
 
     /// <summary>True if it was clicked.</summary>
     private bool DrawCamera(Rect rect, int index, GameRules.Seat me, bool working, int size)
     {
-        bool wanted = working && me.task != GameRules.Trick.None && me.taskRoom == index;
-        Color frame = wanted ? Orange : index == room ? new Color(0.75f, 1f, 0.8f) : new Color(0.75f, 1f, 0.8f, 0.2f);
-        float line = wanted || index == room ? 4f : 2f;
+        Color frame = index == room ? new Color(0.75f, 1f, 0.8f) : new Color(0.75f, 1f, 0.8f, 0.2f);
+        float line = index == room ? 4f : 2f;
         Fill(new Rect(rect.x - line, rect.y - line, rect.width + line * 2f, rect.height + line * 2f), frame);
         Fill(rect, Color.black);
         if (pictures.TryGetValue(index, out RenderTexture picture)) GUI.DrawTexture(rect, picture, ScaleMode.StretchToFill, false);
@@ -683,8 +787,16 @@ public class RulesUI : MonoBehaviour
             string fate = !seat.alive ? "died" : seat.role == GameRules.Role.Escaped ? "escaped" : seat.role == GameRules.Role.Hologram ? "trapped as a hologram" : won ? "left behind" : "belongs to the ai";
             float y = 360f + i * 48f;
             Label(new Rect(middle - 330f, y, 300f, 40f), GameRules.NameOf(seat.id), 28, seat.id == Rules.HackedId ? Orange : Color.white, TextAnchor.MiddleRight);
-            Label(new Rect(middle, y, 500f, 40f), fate + (seat.id == Rules.HackedId ? "   (was hacked)" : ""), 22, new Color(1f, 1f, 1f, 0.75f), TextAnchor.MiddleLeft);
+            Label(new Rect(middle, y, 500f, 40f), "    " + fate + (seat.id == Rules.HackedId ? "   (was hacked)" : ""), 22, new Color(1f, 1f, 1f, 0.75f), TextAnchor.MiddleLeft);
         }
+        Rect button = new Rect(middle - 190f, 850f, 380f, 66f);
+        if (!continues)
+        {
+            if (!Button(button, "", Color.white, true) && !Input.GetKeyDown(KeyCode.Return)) { Label(button, "continue to the lobby", 26, Color.white, TextAnchor.MiddleCenter); return; }
+            continues = true;
+            Rules.ContinueServerRpc();
+        }
+        else Label(button, $"waiting for the others   {Rules.Continued}", 22, new Color(1f, 1f, 1f, 0.65f), TextAnchor.MiddleCenter);
     }
 
     private static string Clock(float seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";

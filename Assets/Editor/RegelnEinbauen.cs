@@ -54,12 +54,16 @@ public static partial class CharaktereEinbauen
         Liste("oldPortraits", lobby.characters.Select(c => (Object)Lade<Texture2D>($"{Karten}Old/{c.name}.png")).ToArray());
         so.FindProperty("portraitMaterial").objectReferenceValue = Stoffe2("Portrait", null, false);
         so.FindProperty("stampMaterial").objectReferenceValue = Stoffe2("Stamp", Lade<Texture2D>("Assets/UI/Stamp.png"), true);
-        Liste("noises", new Object[] { RegelTon("Steps"), RegelTon("Crash"), RegelTon("Creak"), RegelTon("Whisper"), Ton("ZombieIdle2"), Ton("ClownIdle1") });
+        Liste("creepySounds", new Object[] { RegelTon("Creepy1"), RegelTon("Creepy2"), RegelTon("Creepy3"), RegelTon("Creepy4") });
+        Liste("ghostSounds", new Object[] { RegelTon("Ghost1"), RegelTon("Ghost2") });
+        so.FindProperty("gasMaterial").objectReferenceValue = Gas();
+        so.FindProperty("gasSound").objectReferenceValue = RegelTon("GasHiss");
+        DoorManager tueren = Object.FindFirstObjectByType<DoorManager>(); tueren.slamSound = RegelTon("DoorSlam"); EditorUtility.SetDirty(tueren);
         Liste("corpseSounds", new Object[] { Ton("ZombieRun"), Ton("CageRattle1") });
-        foreach ((string feld, string ton) in new[] { ("trapSound", "Trap"), ("stampSound", "Stamp"), ("lockSound", "Unlock"), ("elevatorSound", "Elevator"), ("elevatorDoorSound", "ElevatorDoor") }) so.FindProperty(feld).objectReferenceValue = RegelTon(ton);
+        foreach ((string feld, string ton) in new[] { ("stampSound", "Stamp"), ("lockSound", "Unlock"), ("elevatorSound", "Elevator"), ("elevatorDoorSound", "ElevatorDoor") }) so.FindProperty(feld).objectReferenceValue = RegelTon(ton);
         so.ApplyModifiedPropertiesWithoutUndo();
         so = new SerializedObject(go.AddComponent<RulesUI>());
-        so.FindProperty("font").objectReferenceValue = Lade<Font>("Assets/UI/IrishGrover-Regular.ttf");
+        so.FindProperty("font").objectReferenceValue = Lade<Font>("Assets/UI/BarlowCondensed-SemiBold.ttf");
         Renderer[] schirme = HausTeile(go.transform);
         so.FindProperty("monitorMaterial").objectReferenceValue = Lade<Material>(Stoffe + "Monitor.mat");
         Liste("monitors", schirme);
@@ -165,6 +169,15 @@ public static partial class CharaktereEinbauen
         return schirme.ToArray();
     }
 
+    private static Material Gas()
+    {
+        const string pfad = Stoffe + "Gas.mat";
+        Material m = Lade<Material>(pfad);
+        if (m == null) { m = new Material(Shader.Find("Legacy Shaders/Particles/Alpha Blended")); AssetDatabase.CreateAsset(m, pfad); }
+        m.mainTexture = Lade<Texture2D>("Assets/UI/Smoke.png"); m.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f)); EditorUtility.SetDirty(m);
+        return m;
+    }
+
     private static Material Stoffe2(string name, Texture2D bild, bool durchsichtig)
     {
         string pfad = Stoffe + name + ".mat";
@@ -208,6 +221,8 @@ public static partial class CharaktereEinbauen
             GameObject g = PrefabUtility.LoadPrefabContents(pfad);
             var figur = new SerializedObject(g.GetComponent<PlayerCharacter>());
             figur.FindProperty("footstep").objectReferenceValue = Lade<AudioClip>("Assets/Music/Footstep.wav");
+            figur.FindProperty("footstepFemale").objectReferenceValue = Lade<AudioClip>("Assets/Music/FootstepFemale.wav");
+            figur.FindProperty("speakerIcon").objectReferenceValue = Lade<Sprite>("Assets/UI/Speaker.png");
             foreach (string tempo in new[] { "walkPace", "runPace", "injuredPace", "sneakPace" }) if (pfad == BotPfad) figur.FindProperty(tempo).floatValue = new SerializedObject(Lade<GameObject>("Assets/Prefabs/Player.prefab").GetComponent<PlayerCharacter>()).FindProperty(tempo).floatValue;
             figur.FindProperty("hologramShader").objectReferenceValue = Lade<Shader>(Ordner + "Hologram.shader");
             if (pfad == BotPfad && g.GetComponent<Bot>() == null)

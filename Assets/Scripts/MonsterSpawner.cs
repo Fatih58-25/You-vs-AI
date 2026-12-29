@@ -132,29 +132,24 @@ public class MonsterSpawner : NetworkBehaviour
         return (Random.value < windowChance && TryWindow(target)) || TryRoom(target);
     }
 
-    /// <summary>Server only: a prisoner sends a monster into this room, best to somebody who is there.</summary>
-    public void AppearIn(int room)
+    /// <summary>Server only: a prisoner sends a monster to somebody.</summary>
+    public void SendTo(NetworkObject target)
     {
-        GameRules rules = GameRules.Instance;
-        for (int i = 0; i < rules.Count; i++)
-        {
-            GameRules.Seat seat = rules.Get(i);
-            Transform body = seat.LooksActive ? rules.BodyOf(seat.id) : null;
-            if (body != null && ItemSpawner.Instance.RoomAt(body.position + Vector3.down) == room && TryRoom(body.GetComponent<NetworkObject>())) return;
-        }
-        // Nobody there: it just stands in the room for a while
-        if (NetworkManager.LocalClient.PlayerObject != null)
-            Appear(ItemSpawner.Instance.RandomFloorPoint(room), NetworkManager.LocalClient.PlayerObject, Kind.Stand, ItemSpawner.Instance.roomNames[room]);
+        if (TryRoom(target, 0.65f)) return;
+        // No free spot around: right behind, in the same room
+        Vector3 feet = target.transform.position + Vector3.down;
+        int room = ItemSpawner.Instance.RoomAt(feet);
+        Appear(feet - target.transform.forward * 1.6f, target, Kind.Stand, room < 0 ? "hallway" : ItemSpawner.Instance.roomNames[room]);
     }
 
-    private bool TryRoom(NetworkObject target)
+    private bool TryRoom(NetworkObject target, float chanceToRun = -1f)
     {
         ItemSpawner spots = ItemSpawner.Instance;
         if (spots == null || spots.points.Length == 0) return false;
 
         Vector3 feet = target.transform.position + Vector3.down;
         int first = Random.Range(0, spots.points.Length);
-        bool run = Random.value < runChance;
+        bool run = Random.value < (chanceToRun < 0f ? runChance : chanceToRun);
         // Somebody who just stands there and stares should be seen: first look for a spot in front of the player
         for (int k = run ? spots.points.Length : 0; k < spots.points.Length * 2; k++)
         {

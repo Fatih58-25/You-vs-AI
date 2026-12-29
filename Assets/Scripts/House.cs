@@ -18,13 +18,19 @@ public class House : MonoBehaviour
     [SerializeField] private Material stampMaterial;
 
     [Header("Sound")]
-    [SerializeField] private AudioClip[] noises = new AudioClip[0];
-    [SerializeField] private AudioClip trapSound;
+    [Tooltip("The AI makes a noise: heard in the whole house.")]
+    [SerializeField] private AudioClip[] creepySounds = new AudioClip[0];
+    [Tooltip("A hologram shows itself and screams.")]
+    [SerializeField] private AudioClip[] ghostSounds = new AudioClip[0];
     [SerializeField] private AudioClip stampSound;
     [SerializeField] private AudioClip lockSound;
     [SerializeField] private AudioClip elevatorSound;
     [SerializeField] private AudioClip elevatorDoorSound;
     [SerializeField] private AudioClip[] corpseSounds = new AudioClip[0];
+
+    [Header("Gas in the chambers of the prisoners")]
+    [SerializeField] private Material gasMaterial;
+    [SerializeField] private AudioClip gasSound;
 
     private class Chamber
     {
@@ -34,7 +40,11 @@ public class House : MonoBehaviour
         public readonly List<(Transform t, Vector3 closed, Vector3 open)> upper = new List<(Transform, Vector3, Vector3)>(), lower = new List<(Transform, Vector3, Vector3)>();
         public Vector3 cabinTop, portraitFront, doorFront, toCorridor;
         public Pose chair;
-        public float upperOpen, lowerOpen, blinkUntil;
+        public float upperOpen, lowerOpen;
+        public Vector3 canister;
+        public ParticleSystem gas;
+        public AudioSource hiss;
+        public float nextCough;
         public int shownCharacter = -1, elevator, stamps;
         public readonly List<GameObject> marks = new List<GameObject>();
     }
@@ -51,7 +61,7 @@ public class House : MonoBehaviour
     /// <summary>From the metres of the Blender file.</summary>
     private static Vector3 Place(float x, float y, float z) => Origin + new Vector3(-x, z, -y);
 
-    public static Vector3 Goal => Place(2f, -2f, 0.02f);
+    public static Vector3 Goal => Place(3.3f, -24f, 0.02f);
     public Vector3 HallMiddle => Place(18f, -9f, -5f);
     public static bool IsInHall(Vector3 player) => player.y < -3.2f;
 
@@ -69,6 +79,9 @@ public class House : MonoBehaviour
 
     private static readonly string[] German = { "Heizraum", "Generator", "Weinkeller", "Kellerflur", "Leichenhalle", "Kontrollraum", "Lager", "Salon", "Bibliothek", "Arbeitszimmer", "Foyer", "Halle", "Hinterflur", "Wintergarten", "Speisesaal", "Kueche", "Vorratskammer", "Kinderzimmer", "Schlafzimmer", "Atelier", "Bad", "Ankleide", "Galerie", "Gaestezimmer", "Hinterflur OG", "Puppenzimmer", "Kapelle", "Serverraum" };
     private static readonly string[] English = { "boiler room", "generator room", "wine cellar", "basement hall", "morgue", "control room", "storage", "salon", "library", "study", "foyer", "great hall", "back hall", "conservatory", "dining room", "kitchen", "pantry", "nursery", "bedroom", "art studio", "bathroom", "closet", "gallery", "guest room", "upper back hall", "doll room", "chapel", "server room" };
+
+    /// <summary>Position in the list of all known rooms, -1 for a new one.</summary>
+    public static int RoomNumber(int room) => System.Array.IndexOf(German, ItemSpawner.Instance.roomNames[room]);
 
     /// <summary>Name of a room of the ItemSpawner as the players read it.</summary>
     public static string RoomName(int room)
@@ -98,6 +111,7 @@ public class House : MonoBehaviour
             Vector3 middle = c.portrait.bounds.center;
             c.toCorridor = new Vector3(Mathf.Sign(Place(20f, 0f, 0f).x - middle.x), 0f, 0f);
             c.portraitFront = new Vector3(middle.x, Origin.y, middle.z) + c.toCorridor * 0.9f;
+            c.canister = parts[$"Kammer_{n}_Gaskanister"].GetComponent<Renderer>().bounds.center;
             Vector3 door = parts[$"Kammer_{n}_Tuer"].GetComponent<Renderer>().bounds.center;
             c.doorFront = new Vector3(door.x, Origin.y, door.z) + c.toCorridor * 0.9f;
 
@@ -158,7 +172,7 @@ public class House : MonoBehaviour
                            rules.TryGetChamber(chamber, out GameRules.Seat suspect) && suspect.LooksActive &&
                            Vector3.Dot(interactor.transform.position - transform.position, Instance.chambers[chamber].toCorridor) > 0f;
                 case Kind.ElevatorSwitch:
-                    return rules.CurrentPhase == GameRules.Phase.Escape && me.chamber == chamber && rules.Elevator(chamber) == 0;
+                    return (rules.CurrentPhase == GameRules.Phase.Escape || rules.CurrentPhase == GameRules.Phase.Keys) && me.chamber == chamber && rules.Elevator(chamber) == 0;
                 default:
                     return rules.CurrentPhase == GameRules.Phase.Hunt && me.role == GameRules.Role.Hacked && me.chamber == chamber;
             }
@@ -173,7 +187,8 @@ public class House : MonoBehaviour
                     GameRules.Instance.StampServerRpc(chamber);
                     break;
                 case Kind.ElevatorSwitch:
-                    if (InventoryManager.LocalInstance.TryConsume(ItemType.Key)) GameRules.Instance.OpenElevatorServerRpc();
+                    if (GameRules.Instance.CurrentPhase == GameRules.Phase.Keys) RulesUI.Show("locked. you need your key", 4f);
+                    else if (InventoryManager.LocalInstance.TryConsume(ItemType.Key)) GameRules.Instance.OpenElevatorServerRpc();
                     else RulesUI.Show("you need your key... it must be somewhere in the house", 4f);
                     break;
                 default:
@@ -249,6 +264,7 @@ public class House : MonoBehaviour
         {
             UpdateDoorSide(rules, i, chambers[i]);
             UpdateElevator(rules, i, chambers[i]);
+            UpdateGas(rules, i, chambers[i]);
         }
         if (rules.ChosenChamber != greenBefore)
         {
@@ -262,6 +278,111 @@ public class House : MonoBehaviour
         exitLeaves[1].rotation = Quaternion.AngleAxis(angle, Vector3.up) * exitClosed[1];
 
         RideIfInside(rules);
+        if (rules.CurrentPhase == GameRules.Phase.None && corpses.Count > 0) ClearCorpses();
+    }
+
+    // --- Gas ---
+
+    /// <summary>The canister lets out more and more of it, in the end it fills the chamber up to the ceiling.</summary>
+    private void UpdateGas(GameRules rules, int index, Chamber c)
+    {
+        bool leaks = rules.CurrentPhase == GameRules.Phase.Hunt && rules.TryGetChamber(index, out GameRules.Seat seat) && seat.IsPrisoner;
+        Camera eyes = Camera.main;
+        leaks &= eyes != null && (eyes.transform.position - c.canister).sqrMagnitude < 14f * 14f && gasMaterial != null;
+        if (!leaks)
+        {
+            if (c.gas != null && c.gas.gameObject.activeSelf) c.gas.gameObject.SetActive(false);
+            return;
+        }
+        if (c.gas == null) CreateGas(c, rules.ChamberSpawn(index));
+        if (!c.gas.gameObject.activeSelf)
+        {
+            c.gas.gameObject.SetActive(true);
+            c.gas.Simulate(6f, true, true);
+            c.gas.Play();
+        }
+        rules.TryGetChamber(index, out seat);
+        float amount = Mathf.Clamp01(seat.gas / 100f), height = Mathf.Lerp(0.5f, 2.3f, amount);
+        var main = c.gas.main;
+        main.startColor = new Color(0.55f, 0.62f, 0.4f, Mathf.Lerp(0.06f, 0.34f, amount));
+        var emission = c.gas.emission;
+        emission.rateOverTime = Mathf.Lerp(5f, 26f, amount);
+        var shape = c.gas.shape;
+        shape.scale = new Vector3(3.4f, height, 3f);
+        shape.position = Vector3.up * (height * 0.5f);
+        c.hiss.volume = seat.alive ? 0.12f + amount * 0.45f : 0.05f;
+
+        if (!seat.alive || amount < 0.45f || Time.time < c.nextCough) return;
+        if (c.nextCough > 0f && LobbyManager.Instance.TryGet(seat.id, out LobbyManager.Player player) && player.character >= 0)
+        {
+            AudioClip[] voices = LobbyManager.Instance.characters[player.character].voices;
+            if (voices.Length > 4) PlayAt(voices[4], c.chair.position + Vector3.up, 0.35f + amount * 0.4f);
+        }
+        c.nextCough = Time.time + Random.Range(5f, 9f) / amount;
+    }
+
+    private void CreateGas(Chamber c, Vector3 middle)
+    {
+        var go = new GameObject("Gas");
+        go.transform.SetParent(transform);
+        go.transform.position = new Vector3(middle.x, Origin.y, middle.z);
+        c.gas = go.AddComponent<ParticleSystem>();
+        c.gas.Stop();
+        var main = c.gas.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(5f, 8f);
+        main.startSpeed = 0.05f;
+        main.startSize = new ParticleSystem.MinMaxCurve(1.3f, 2.4f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.maxParticles = 220;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        var shape = c.gas.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        var turn = c.gas.rotationOverLifetime;
+        turn.enabled = true;
+        turn.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
+        var noise = c.gas.noise;
+        noise.enabled = true;
+        noise.strength = 0.12f;
+        noise.frequency = 0.4f;
+        var fade = c.gas.colorOverLifetime;
+        fade.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+        fade.color = gradient;
+        go.GetComponent<ParticleSystemRenderer>().sharedMaterial = gasMaterial;
+
+        c.hiss = new GameObject("Hiss").AddComponent<AudioSource>();
+        c.hiss.transform.SetParent(go.transform);
+        c.hiss.transform.position = c.canister;
+        c.hiss.clip = gasSound;
+        c.hiss.loop = true;
+        c.hiss.spatialBlend = 1f;
+        c.hiss.rolloffMode = AudioRolloffMode.Linear;
+        c.hiss.minDistance = 1f;
+        c.hiss.maxDistance = 7f;
+        c.hiss.dopplerLevel = 0f;
+        c.hiss.Play();
+    }
+
+    // --- Bodies of the players who died in the house ---
+
+    private readonly List<GameObject> corpses = new List<GameObject>();
+
+    public void AddCorpse(ulong id, Vector3 floor, float yaw)
+    {
+        if (!LobbyManager.Instance.TryGet(id, out LobbyManager.Player player) || player.character < 0) return;
+        GameObject body = Instantiate(LobbyManager.Instance.characters[player.character].model, floor, Quaternion.Euler(0f, yaw, 0f));
+        Animator animator = body.GetComponent<Animator>();
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        animator.Play("Die", 0, 1f);
+        corpses.Add(body);
+    }
+
+    public void ClearCorpses()
+    {
+        foreach (GameObject body in corpses) Destroy(body);
+        corpses.Clear();
     }
 
     private void UpdateDoorSide(GameRules rules, int index, Chamber c)
@@ -275,11 +396,10 @@ public class House : MonoBehaviour
         }
         // The portrait tells what became of the player. The hacked one looks like everybody else
         if (character >= 0)
-            c.portrait.sharedMaterial.color = Time.time < c.blinkUntil && Mathf.Repeat(Time.time, 0.3f) < 0.15f ? new Color(1f, 0.15f, 0.1f) : seat.LooksActive || rules.CurrentPhase == GameRules.Phase.Escape ? Color.white : seat.role == GameRules.Role.Hologram ? new Color(0.35f, 0.6f, 1f) : new Color(0.3f, 0.3f, 0.3f);
+            c.portrait.sharedMaterial.color = seat.LooksActive || rules.CurrentPhase == GameRules.Phase.Escape ? Color.white : seat.role == GameRules.Role.Hologram ? new Color(0.35f, 0.6f, 1f) : new Color(0.3f, 0.3f, 0.3f);
 
         bool green = rules.ChosenChamber == index || (rules.CurrentPhase == GameRules.Phase.Escape && used);
-        bool lit = Time.time > c.blinkUntil || Mathf.Repeat(Time.time, 0.3f) < 0.15f;
-        Color color = !lit ? Color.black : green ? new Color(0.1f, 1f, 0.25f) : new Color(1f, 0.05f, 0.03f);
+        Color color = green ? new Color(0.1f, 1f, 0.25f) : new Color(1f, 0.05f, 0.03f);
         c.led.material.SetColor("emissiveFactor", color * 5f);
         c.led.material.SetColor("baseColorFactor", color);
 
@@ -352,16 +472,18 @@ public class House : MonoBehaviour
 
     // --- Effects of the prisoners ---
 
-    public void Blink(int chamber) => chambers[chamber].blinkUntil = Time.time + 12f;
-
     public void PlayEffect(GameRules.Trick trick, int seed, Vector3 place)
     {
-        if (trick == GameRules.Trick.Lights) StartCoroutine(HausLichter.Instance.Stoere(place, 7f, 5f));
-        else if (trick == GameRules.Trick.Trap) PlayAt(trapSound, place);
-        else if (noises.Length > 0) PlayAt(noises[seed % noises.Length], place + Vector3.up);
+        if (trick == GameRules.Trick.Lights) HausLichter.Instance.Stoere(6f);
+        else if (seed < 0 && ghostSounds.Length > 0) PlayAt(ghostSounds[Random.Range(0, ghostSounds.Length)], place, 1f, 24f);
+        else if (seed >= 0 && creepySounds.Length > 0) PlayEverywhere(creepySounds[seed % creepySounds.Length], 1f);
     }
 
-    public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f)
+    /// <summary>Equally loud in the whole house.</summary>
+    public static void PlayEverywhere(AudioClip clip, float volume) => Play(clip, Vector3.zero, volume, 0f);
+    public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f, float distance = 18f) => Play(clip, position, volume, distance);
+
+    private static void Play(AudioClip clip, Vector3 position, float volume, float distance)
     {
         if (clip == null) return;
         var go = new GameObject("Sound");
@@ -369,10 +491,10 @@ public class House : MonoBehaviour
         AudioSource source = go.AddComponent<AudioSource>();
         source.clip = clip;
         source.volume = volume;
-        source.spatialBlend = 1f;
+        source.spatialBlend = distance > 0f ? 1f : 0f;
         source.rolloffMode = AudioRolloffMode.Linear;
         source.minDistance = 1.5f;
-        source.maxDistance = 18f;
+        source.maxDistance = Mathf.Max(2f, distance);
         source.dopplerLevel = 0f;
         source.Play();
         Destroy(go, clip.length + 0.2f);

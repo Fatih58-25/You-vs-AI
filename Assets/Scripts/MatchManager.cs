@@ -207,7 +207,7 @@ public class MatchManager : NetworkBehaviour
         else if (typed.Contains("\u00f6")) StartTest(GameRules.Role.Hacked);
         else if (typed.Contains("\u00fc")) StartTest(GameRules.Role.Hologram);
 
-        if (currentState.Value == MatchState.Playing && !powerCutDone && Time.time >= nextSupply)
+        if (currentState.Value == MatchState.Playing && Time.time >= nextSupply)
         {
             nextSupply = Time.time + 5f;
             CheckSupply();
@@ -347,14 +347,32 @@ public class MatchManager : NetworkBehaviour
     private void CheckSupply()
     {
         GameRules rules = GameRules.Instance;
-        if (rules.CurrentPhase != GameRules.Phase.Keys) return;
         WorldItem[] things = FindObjectsByType<WorldItem>(FindObjectsSortMode.None);
+        if (rules.CurrentPhase == GameRules.Phase.Hunt || rules.CurrentPhase == GameRules.Phase.Escape) Refill(things);
+        if (rules.CurrentPhase != GameRules.Phase.Keys || powerCutDone) return;
         foreach (ItemType type in itemsForPowerCut)
         {
             int missing = 0;
             for (int i = 0; i < rules.Count; i++) if (rules.Get(i).alive && !HasFound(rules.Get(i).id, type)) missing++;
             foreach (WorldItem thing in things) if (thing.IsSpawned && thing.ItemData.itemType == type) missing--;
             for (; missing > 0; missing--) ItemSpawner.Instance.SpawnOne(type);
+        }
+    }
+
+    private float nextRefill;
+
+    /// <summary>A round can take long: used batteries and first aid turn up again, one after the other.</summary>
+    private void Refill(WorldItem[] things)
+    {
+        if (Time.time < nextRefill) return;
+        nextRefill = Time.time + 20f;
+        int wanted = 1;
+        for (int i = 0; i < GameRules.Instance.Count; i++) if (GameRules.Instance.Get(i).alive) wanted++;
+        foreach (ItemType type in new[] { ItemType.Battery, ItemType.Healing })
+        {
+            int there = 0;
+            foreach (WorldItem thing in things) if (thing.IsSpawned && thing.ItemData.itemType == type) there++;
+            if (there < wanted) ItemSpawner.Instance.SpawnOne(type);
         }
     }
 
@@ -371,15 +389,6 @@ public class MatchManager : NetworkBehaviour
         StopCoroutine(nameof(FadeCoroutine));
         StartCoroutine(FadeCoroutine(false, 1.5f));
         FPSController.LocalInstance.Teleport(position, rotation);
-    }
-
-    /// <summary>Server only: show the result for a while, then everyone meets in the lobby again.</summary>
-    public void EndMatch(float seconds) => StartCoroutine(EndSequence(seconds));
-
-    private IEnumerator EndSequence(float seconds)
-    {
-        yield return new WaitForSeconds(seconds);
-        if (currentState.Value == MatchState.Playing) ReturnAllToLobby();
     }
 
     // --- Server Transition Sequences ---

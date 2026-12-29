@@ -29,6 +29,8 @@ public class HausLichter : MonoBehaviour
     public string[] gluehtOhneStrom = { "Ember", "Flame", "flame", "StainedGlass", "RedString" };
     [Tooltip("So viel vom Grundlicht bleibt, wenn der Strom weg ist.")]
     [Range(0f, 1f)] public float restlicht = 0.12f;
+    [Tooltip("Alles, was draussen steht.")]
+    public GameObject wald;
     public AudioClip flackerTon;
     public AudioClip stromausfallTon;
 
@@ -99,14 +101,28 @@ public class HausLichter : MonoBehaviour
             RenderSettings.reflectionIntensity = dunkel ? spiegelung * restlicht : spiegelung;
         }
         bool flackert = stromWeg && !dunkel;
-        Gluehen(!stromWeg || (flackert && Mathf.PerlinNoise(Time.time * 18f, 0f) > 0.5f));
+        bool stoert = Time.time < stoertBis;
+        if (stoert != stoerte)
+        {
+            stoerte = stoert;
+            naechsterCheck = 0f;
+            if (!stoert && !flackert && ton != null) ton.Stop();
+        }
+        if (stoert) Gluehen(Mathf.PerlinNoise(Time.time * 16f, 0f) > 0.5f);
+        else Gluehen(!stromWeg || (flackert && Mathf.PerlinNoise(Time.time * 18f, 0f) > 0.5f));
 
         if (Time.unscaledTime >= naechsterCheck)
         {
             naechsterCheck = Time.unscaledTime + 0.2f;
             Camera kamera = Camera.main;
             if (kamera == null && Camera.allCamerasCount > 0) kamera = Camera.allCameras[0];
-            if (kamera != null) Auswaehlen(blick ?? kamera.transform.position);
+            if (kamera != null)
+            {
+                Vector3 ort = blick ?? kamera.transform.position;
+                Auswaehlen(ort);
+                // Im Keller gibt es keine Fenster, der Wald draussen kostet dort nur Leistung
+                if (wald != null && wald.activeSelf != ort.y > -1f) wald.SetActive(ort.y > -1f);
+            }
         }
 
         float schritt = blendzeit > 0f ? Time.deltaTime / blendzeit : 1f;
@@ -115,9 +131,9 @@ public class HausLichter : MonoBehaviour
             Light l = lampen[i];
             if (l == null) continue;
             float voll = staerken[i] * helligkeit;
-            if (Time.time < stoertBis && (l.transform.position - stoerOrt).sqrMagnitude < stoerRadius * stoerRadius && aktiv[i] && !dunkel)
+            if (stoert)
             {
-                l.intensity = Mathf.PerlinNoise(Time.time * 15f, i * 3.1f) > 0.55f ? voll : 0f;
+                l.intensity = aktiv[i] && Mathf.PerlinNoise(Time.time * 15f, i * 0.6f) > 0.5f ? voll : 0f;
                 l.enabled = l.intensity > 0.001f;
                 continue;
             }
@@ -154,27 +170,14 @@ public class HausLichter : MonoBehaviour
 
     /// <summary>Am Ueberwachungsbildschirm zaehlt der gezeigte Raum statt der eigenen Kamera.</summary>
     [System.NonSerialized] public Vector3? blick;
-    private Vector3 stoerOrt;
-    private float stoerRadius, stoertBis;
+    private float stoertBis;
+    private bool stoerte;
 
-    /// <summary>Ein Gefangener laesst die Lampen in einem Raum flackern. Ohne Strom gehen sie dabei kurz an.</summary>
-    public System.Collections.IEnumerator Stoere(Vector3 ort, float radius, float sekunden)
+    /// <summary>Die KI laesst alle Lampen im Haus flackern, auch wenn der Strom gerade weg ist.</summary>
+    public void Stoere(float sekunden)
     {
-        if (!dunkel)
-        {
-            (stoerOrt, stoerRadius, stoertBis) = (ort, radius, Time.time + sekunden);
-            yield break;
-        }
-        Light l = new GameObject("Stoerung").AddComponent<Light>();
-        l.transform.position = ort + Vector3.up * 2.1f;
-        l.range = radius * 1.4f;
-        l.color = new Color(1f, 0.75f, 0.5f);
-        for (float t = 0f; t < sekunden; t += Time.deltaTime)
-        {
-            l.intensity = Mathf.PerlinNoise(Time.time * 15f, 0f) > 0.55f ? 1.6f : 0f;
-            yield return null;
-        }
-        Destroy(l.gameObject);
+        stoertBis = Time.time + sekunden;
+        Spiele(flackerTon);
     }
 
     /// <summary>Gluehbirnen, Roehren und Bildschirme im Haus an oder aus.</summary>
@@ -227,7 +230,7 @@ public class HausLichter : MonoBehaviour
             bool vorher = aktiv[i];
             aktiv[i] = false;
             if (lampen[i] == null) continue;
-            if (dunkel && !Brennt(i)) continue; // macht Platz fuer Kerzen und Mondlicht
+            if (dunkel && !stoerte && !Brennt(i)) continue; // macht Platz fuer Kerzen und Mondlicht
 
             Vector3 d = lampen[i].transform.position - position;
             d.y *= 3f; // andere Etagen zaehlen als weiter weg

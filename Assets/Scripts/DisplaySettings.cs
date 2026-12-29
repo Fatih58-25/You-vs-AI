@@ -177,7 +177,7 @@ public class DisplaySettings : MonoBehaviour
         GUI.Label(rect, text, fpsStyle);
 
         // For testing: own position on the floor, the same numbers as for the items in the console
-        if (!(Application.isEditor || Debug.isDebugBuild) || FPSController.LocalInstance == null || LobbyUI.IsVisible) return;
+        if (!(Application.isEditor || Debug.isDebugBuild) || FPSController.LocalInstance == null || LobbyUI.IsVisible || RulesUI.Watching) return;
         Vector3 feet = FPSController.LocalInstance.transform.position + Vector3.down;
         string place = $"{RoomMusic.CurrentRoom} {feet.ToString("F1")}";
         Vector2 placeSize = fpsStyle.CalcSize(new GUIContent(place));
