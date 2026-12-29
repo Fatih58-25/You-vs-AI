@@ -27,6 +27,7 @@ public static partial class CharaktereEinbauen
     private static AnimationClip Clip(string name)
     {
         // "Name|2" ist der zweite Teil derselben Datei
+        if (name == "Jog") return Lade<AnimationClip>(Anim + "Jog.anim");
         string[] t = name.Split('|');
         AnimationClip[] alle = AssetDatabase.LoadAllAssetsAtPath($"{Anim}Ch07_nonPBR@{t[0]}.fbx").OfType<AnimationClip>().Where(c => !c.name.StartsWith("__")).ToArray();
         return t.Length == 1 ? alle.FirstOrDefault(c => c.name == t[0]) ?? alle[0] : alle.First(c => c.name == t[0] + " " + t[1]);
@@ -143,6 +144,43 @@ public static partial class CharaktereEinbauen
         }
     }
 
+    /// <summary>Rennen aus der normalen Gehanimation: groessere Schritte, angewinkelte Arme, etwas nach vorn gebeugt.</summary>
+    private static AnimationClip Rennen()
+    {
+        const string pfad = Anim + "Jog.anim";
+        AnimationClip quelle = Clip("Catwalk"), neu = Lade<AnimationClip>(pfad);
+        if (neu == null) { neu = new AnimationClip(); AssetDatabase.CreateAsset(neu, pfad); }
+        void Bauen(float tiefer)
+        {
+            neu.ClearCurves(); neu.frameRate = quelle.frameRate;
+            foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(quelle))
+            {
+                string n = b.propertyName;
+                if (n.Contains("FootT") || n.Contains("FootQ") || n.Contains("HandT") || n.Contains("HandQ")) continue; // passen nicht mehr
+                AnimationCurve k = AnimationUtility.GetEditorCurve(quelle, b); float mitte = k.keys.Average(x => x.value), mal = 1f, dazu = 0f;
+                if (n.EndsWith("Upper Leg Front-Back")) { mal = 1.6f; dazu = -0.12f; }
+                else if (n.EndsWith("Lower Leg Stretch")) { mal = 1.5f; dazu = -0.12f; }
+                else if (n.EndsWith("Arm Front-Back")) { mal = 2.2f; dazu = 0f; }
+                else if (n.EndsWith("Forearm Stretch")) { mal = 1.2f; dazu = -0.95f; }
+                else if (n == "Spine Front-Back" || n == "Chest Front-Back") dazu = -0.14f;
+                else if (n.Contains("Hand.") && n.EndsWith("Stretched")) dazu = -0.7f; // lockere Faust
+                else if (n == "RootT.y") { mal = 1.6f; dazu = -tiefer; }
+                k.keys = k.keys.Select(x => new Keyframe(x.time, mitte + (x.value - mitte) * mal + dazu, x.inTangent * mal, x.outTangent * mal)).ToArray();
+                AnimationUtility.SetEditorCurve(neu, b, k);
+            }
+            AnimationClipSettings s = AnimationUtility.GetAnimationClipSettings(quelle); s.loopTime = true; AnimationUtility.SetAnimationClipSettings(neu, s); EditorUtility.SetDirty(neu);
+        }
+        float Fuss(AnimationClip c)
+        {
+            using (var b = new Buehne())
+                return Enumerable.Range(0, 24).Min(i => { Animator a = b.Figur(Lade<GameObject>(Ordner + "Ch12_nonPBR.fbx"), c, c.length * i / 24f).GetComponent<Animator>(); float y = Mathf.Min(a.GetBoneTransform(HumanBodyBones.LeftToes).position.y, a.GetBoneTransform(HumanBodyBones.RightToes).position.y); a.gameObject.SetActive(false); return y; });
+        }
+        // Die Fuesse sollen den Boden genau beruehren
+        Bauen(0f); float zuHoch = Fuss(neu) - Fuss(quelle); Bauen(zuHoch); Schreibe($"Rennen: Hoehe {zuHoch:F3} korrigiert, danach {Fuss(neu) - Fuss(quelle):F3}");
+        AssetDatabase.SaveAssets();
+        return neu;
+    }
+
     // ------------------------------------------------------------ Bilder
 
     private class Buehne : IDisposable
@@ -165,7 +203,7 @@ public static partial class CharaktereEinbauen
         {
             var g = (GameObject)PrefabUtility.InstantiatePrefab(vorlage, szene);
             Animator a = g.GetComponentInChildren<Animator>(); a.applyRootMotion = false; a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            AnimationPlayableUtilities.PlayClip(a, clip, out PlayableGraph pg);
+            AnimationPlayableUtilities.PlayClip(a, clip, out PlayableGraph pg).SetApplyFootIK(clip.name != "Jog"); // dort fehlen die Fusspunkte
             pg.SetTimeUpdateMode(DirectorUpdateMode.Manual); pg.GetRootPlayable(0).SetTime(zeit); pg.Evaluate(0f); graphen.Add(pg);
             foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>()) { r.updateWhenOffscreen = true; r.forceMatrixRecalculationPerRender = true; }
             return g;

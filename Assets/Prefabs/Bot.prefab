@@ -583,7 +583,7 @@ MonoBehaviour:
   botLampModel: {fileID: 5628082843731994015}
   botLampLight: {fileID: 7037997568619606425}
   walkPace: 1.0539768
-  runPace: 3.4237602
+  runPace: 1.5066016
   injuredPace: 1.6186354
   sneakPace: 2.728103
   runFrom: 4.5

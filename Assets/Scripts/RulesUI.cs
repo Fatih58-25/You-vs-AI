@@ -39,7 +39,7 @@ public class RulesUI : MonoBehaviour
     [Header("Live pictures on the screens in the chambers and the control room")]
     [SerializeField] private Renderer[] monitors = new Renderer[0];
     [SerializeField] private Material monitorMaterial;
-    private const int Channels = 8;
+    private const int Channels = 12;
     private readonly RenderTexture[] channels = new RenderTexture[Channels];
     private int nextChannel;
     private float nextChannelShot;
@@ -290,8 +290,8 @@ public class RulesUI : MonoBehaviour
         }
         for (int m = 0; m < monitors.Length; m++)
         {
-            var materials = new Material[monitors[m].sharedMaterials.Length];
-            for (int i = 0; i < materials.Length; i++) materials[i] = pictures[(m + i) % Channels];
+            Material[] materials = monitors[m].sharedMaterials;
+            for (int i = 0, n = m; i < materials.Length; i++) if (materials[i] == monitorMaterial) materials[i] = pictures[n++ % Channels];
             monitors[m].sharedMaterials = materials;
         }
     }
@@ -300,7 +300,7 @@ public class RulesUI : MonoBehaviour
     private void UpdateMonitors()
     {
         if (watching || channels[0] == null || Time.time < nextChannelShot || FPSController.LocalInstance == null || ItemSpawner.Instance == null) return;
-        nextChannelShot = Time.time + 0.12f;
+        nextChannelShot = Time.time + 0.1f;
         Vector3 own = FPSController.LocalInstance.transform.position;
         bool near = false;
         foreach (Renderer monitor in monitors) near |= Mathf.Abs(monitor.bounds.center.y - own.y) < 2.5f && (monitor.bounds.center - own).sqrMagnitude < 81f;
@@ -400,6 +400,7 @@ public class RulesUI : MonoBehaviour
             if (InOwnChamber(me)) Label(new Rect(middle - 400f, 800f, 800f, 50f), $"[{Keys.Label(GameKey.Interact)}] sit down at your screens", 32, Orange, TextAnchor.MiddleCenter);
         }
         DrawPortraitHint(me, middle);
+        if (GameRules.Developing && !LobbyUI.UsesKeys) Label(new Rect(40f, 975f, 900f, 30f), "test:   [\u00e4] normal player   [\u00f6] hacked   [\u00fc] hologram", 17, new Color(1f, 1f, 1f, 0.45f), TextAnchor.UpperLeft);
     }
 
     private void DrawGoal(GameRules.Seat me)

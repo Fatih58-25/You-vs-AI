@@ -564,7 +564,7 @@ MonoBehaviour:
   playerCamera: {fileID: 7340430404105825}
   audioListener: {fileID: 0}
   walkSpeed: 3.3
-  sprintSpeed: 5
+  sprintSpeed: 5.8
   crouchSpeed: 1.7
   gravity: -15
   jumpSpeed: 4.4
@@ -796,7 +796,7 @@ MonoBehaviour:
   botLampModel: {fileID: 0}
   botLampLight: {fileID: 0}
   walkPace: 1.0539768
-  runPace: 3.4237602
+  runPace: 1.5066016
   injuredPace: 1.6186354
   sneakPace: 2.728103
   runFrom: 4.5

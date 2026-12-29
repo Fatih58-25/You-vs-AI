@@ -74,6 +74,8 @@ public class PlayerCharacter : NetworkBehaviour
     private Light glow;
     private float flareUntil;
     private GameObject sittingBody;
+    private bool seated; // sits in the own chamber instead of standing here
+    private int sittingIn = -1;
     private float nextGhostDoors;
     private readonly Dictionary<Renderer, Material[]> normalLook = new Dictionary<Renderer, Material[]>();
     private Transform flashlightModel, flashlightLight;
@@ -145,7 +147,7 @@ public class PlayerCharacter : NetworkBehaviour
     /// <summary>The player shown by this body. For the AI that is the player it pretends to be.</summary>
     public ulong Identity => bot != null ? bot.Identity : OwnerClientId;
     public bool IsCrouching => bot != null ? bot.IsCrouching : crouching.Value;
-    private bool HasLamp => !Floating && (bot != null ? bot.HasLamp : flashlight.HasFlashlightNetwork.Value);
+    private bool HasLamp => !Floating && !seated && (bot != null ? bot.HasLamp : flashlight.HasFlashlightNetwork.Value);
     private bool LampOn => bot != null ? bot.LampOn : flashlight.IsOn;
     private bool IsDead => stats != null && stats.IsDead;
     /// <summary>Crouching without light: monsters lose sight of somebody like that.</summary>
@@ -227,7 +229,7 @@ public class PlayerCharacter : NetworkBehaviour
         {
             Floating = now;
             if (!now) animator.transform.localPosition = Vector3.down;
-            ShowSittingBody(now, seat.chamber);
+            flashlightModel.gameObject.SetActive(HasLamp);
             if (IsMine)
             {
                 controller.flying = now;
@@ -291,7 +293,31 @@ public class PlayerCharacter : NetworkBehaviour
                 if (leaf.TryGetComponent(out Collider wood) && wood.enabled) Physics.IgnoreCollision(own, wood, on);
     }
 
-    /// <summary>The real body sits on the chair in front of the screens.</summary>
+    /// <summary>The real body of everyone the AI has caught sits on the chair in front of the screens.</summary>
+    private void UpdateSittingBody()
+    {
+        GameRules rules = GameRules.Instance;
+        GameRules.Seat seat = default;
+        bool caught = rules != null && rules.CurrentPhase == GameRules.Phase.Hunt && rules.TryGet(Identity, out seat) && seat.IsPrisoner && seat.alive;
+        // The AI in the body of a real player is not the one on the chair
+        if (bot != null && Identity < GameRules.FirstBotId) caught = false;
+        // The hacked player can walk around in the chamber. Nobody else sees that, for them it is somebody on a chair
+        bool hacked = caught && seat.role == GameRules.Role.Hacked;
+        if (hacked && IsMine) caught = false;
+
+        bool now = hacked && caught && bot == null;
+        if (now != seated)
+        {
+            seated = now;
+            foreach (Renderer r in renderers) if (r != null) r.enabled = !seated;
+            flashlightModel.gameObject.SetActive(HasLamp);
+        }
+        int chamber = caught ? seat.chamber : -1;
+        if (chamber == sittingIn) return;
+        sittingIn = chamber;
+        ShowSittingBody(caught, chamber);
+    }
+
     private void ShowSittingBody(bool show, int chamber)
     {
         if (sittingBody != null) Destroy(sittingBody);
@@ -317,16 +343,16 @@ public class PlayerCharacter : NetworkBehaviour
         if (wasJumping && !inAir) Step(1.3f); // landing
         wasJumping = inAir;
         float speed = velocity.magnitude;
-        if (Floating || IsDead || inAir || speed < 0.5f || !(state == "Walk" || state == "Run" || state == "Sneak" || state == "Injured"))
+        if (Floating || seated || IsDead || inAir || speed < 0.5f || !(state == "Walk" || state == "Run" || state == "Sneak" || state == "Injured"))
         {
             walked = 0.6f; // the first step comes soon after starting
             return;
         }
         walked += speed * Time.deltaTime;
-        float length = state == "Run" ? 1.75f : state == "Walk" ? 1.05f : 0.85f;
+        float length = state == "Run" ? 1.35f : state == "Walk" ? 1.05f : 0.85f;
         if (walked < length) return;
         walked -= length;
-        Step(state == "Run" ? 1f : state == "Walk" ? 0.6f : state == "Injured" ? 0.5f : 0.12f);
+        Step(state == "Run" ? 1f : state == "Walk" ? 0.7f : state == "Injured" ? 0.6f : 0.15f);
     }
 
     private void Step(float loudness)
@@ -335,7 +361,8 @@ public class PlayerCharacter : NetworkBehaviour
         // Other floors are hard to hear
         if (!IsMine && Mathf.Abs(Camera.main.transform.position.y - transform.position.y) > 2.2f) loudness *= 0.35f;
         feet.pitch = Random.Range(0.86f, 1.12f);
-        feet.PlayOneShot(footstep, loudness * (IsMine ? 0.45f : 0.9f) * Random.Range(0.85f, 1f));
+        feet.spatialBlend = IsMine ? 0f : 1f; // the own steps always at full volume
+        feet.PlayOneShot(footstep, loudness * (IsMine ? 0.8f : 0.9f) * Random.Range(0.85f, 1f));
     }
 
     // --- Every frame ---
@@ -370,6 +397,7 @@ public class PlayerCharacter : NetworkBehaviour
             if (flashlightModel.gameObject.activeSelf != HasLamp) flashlightModel.gameObject.SetActive(HasLamp);
             botLampLight.enabled = HasLamp && LampOn;
         }
+        UpdateSittingBody();
         UpdateHologram();
         MeasureVelocity();
         UpdateDance();
@@ -405,7 +433,8 @@ public class PlayerCharacter : NetworkBehaviour
         body.GetComponentsInChildren(true, renderers);
         state = null;
         dance = -1;
-        hologram = Floating = false;
+        hologram = Floating = seated = false;
+        sittingIn = -1;
         normalLook.Clear();
         if (placeholder != null) placeholder.enabled = false;
     }

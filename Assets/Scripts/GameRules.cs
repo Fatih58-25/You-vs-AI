@@ -332,11 +332,12 @@ public class GameRules : NetworkBehaviour
         if (candidates.Count == 0) return;
 
         int pick = candidates[Random.Range(0, candidates.Count)];
-        if (testHack.HasValue)
+        Role? wanted = testRole;
+        testRole = null;
+        if (wanted.HasValue)
         {
             // Testing alone: be the hacked one, or surely not
-            foreach (int c in candidates) if (IsBot(seats[c].id) != testHack.Value) { pick = c; break; }
-            testHack = null;
+            foreach (int c in candidates) if (IsBot(seats[c].id) != (wanted.Value == Role.Hacked)) { pick = c; break; }
         }
 
         Seat seat = seats[pick];
@@ -361,11 +362,58 @@ public class GameRules : NetworkBehaviour
             Tell(seat.id, "you have been hacked! the ai walks around as you... go to your screens", 9f);
         }
         TellActive("the lights are out... one of you is not human anymore. find out who!", 9f);
+
+        int me = IndexOf(NetworkManager.LocalClientId);
+        if (wanted != Role.Hologram || me < 0) return;
+        Seat own = seats[me];
+        own.role = Role.Hologram;
+        seats[me] = own;
+        mistakes = 1;
+        Tell(own.id, "they chose you. your body is trapped, you are only a hologram now...", 9f);
     }
 
-    private bool? testHack;
+    private Role? testRole;
     /// <summary>For testing: choose who gets hacked next.</summary>
-    public void TestHack(bool me) => testHack = me;
+    public void TestHack(bool me) => testRole = me ? Role.Hacked : Role.Active;
+
+    /// <summary>For testing: everyone is alive and free again, with the next darkness the host gets this role.</summary>
+    public bool PrepareTest(Role role)
+    {
+        if (!IsServer || phase.Value == Phase.None || phase.Value >= Phase.Escaped) return false;
+        StopAllCoroutines();
+        incidents.Clear();
+        nextTask.Clear();
+        nextTrick.Clear();
+        botVotes.Clear();
+        traps.Clear();
+        mistakes = ties = 0;
+        deciding = false;
+        firstEscapeAt = 0f;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            Seat seat = seats[i];
+            if (IsBot(seat.id))
+            {
+                bots[seat.id].StartOver();
+            }
+            else
+            {
+                if (bots.TryGetValue(seat.id, out Bot impostor) && impostor != null) impostor.NetworkObject.Despawn(true);
+                bots.Remove(seat.id);
+                PlayerOf(seat.id).GetComponent<PlayerStats>().ResetHealth();
+            }
+            seats[i] = new Seat { id = seat.id, chamber = seat.chamber, role = Role.Active, alive = true, oxygen = 100f, stamp = -1 };
+        }
+        for (int c = 0; c < House.Chambers; c++) DoorManager.Instance.SetChamber(c, false);
+        chosenChamber.Value = -1;
+        elevators.Value = 0;
+        exitOpen.Value = false;
+        exitOpensAt.Value = 0f;
+        hackedId.Value = ulong.MaxValue;
+        phase.Value = Phase.Keys;
+        testRole = role;
+        return true;
+    }
 
     // --- Every frame (server) ---
 
@@ -688,7 +736,7 @@ public class GameRules : NetworkBehaviour
         TellAll($"you have chosen {NameOf(suspect.id)}...", 4f);
         yield return new WaitForSeconds(1.5f);
         DoorManager.Instance.SetChamber(chamber, true);
-        yield return new WaitForSeconds(3f);
+        yield return new WaitForSeconds(4.5f); // time to look: somebody on the chair, or nobody
 
         TryGetChamber(chamber, out suspect);
         ClearStamps();
@@ -709,7 +757,7 @@ public class GameRules : NetworkBehaviour
             voteOpensAt.Value = Now + pauseAfterMistake;
             TellAll($"wrong! {NameOf(suspect.id)} was human... now the ai has them too", 8f);
             if (!IsBot(suspect.id)) Tell(suspect.id, "they chose you. your body is trapped, you are only a hologram now...", 9f);
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(4f); // now this one sits there too
             DoorManager.Instance.SetChamber(chamber, false);
             chosenChamber.Value = -1;
             CheckAiWins();

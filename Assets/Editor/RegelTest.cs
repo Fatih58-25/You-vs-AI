@@ -107,6 +107,57 @@ public static partial class AblaufTest
         GameFlow.PlayerName = vorher;
     }
 
+    /// <summary>Die Testtasten: normaler Spieler, gehackt, Hologramm, und was es dabei zu sehen gibt.</summary>
+    private static IEnumerator RollenLauf()
+    {
+        yield return 3f; { int f0 = Time.frameCount; float z0 = Time.realtimeSinceStartup; yield return 2f; Schreibe($"Hauptmenue: {(Time.frameCount - f0) / (Time.realtimeSinceStartup - z0):F0} FPS"); } string vorher = GameFlow.PlayerName; GameFlow.PlayerName = "Lena"; GameFlow.Instance.CreateRoom(true);
+        float ende = Time.realtimeSinceStartup + 90f; while (!InLobby && Time.realtimeSinceStartup < ende) yield return 0.2f; yield return 1f;
+        LobbyManager lobby = LobbyManager.Instance; lobby.SelectCharacter(1); yield return 0.6f;
+        Camera sk = new GameObject("Testkamera").AddComponent<Camera>(); sk.depth = 60; sk.nearClipPlane = 0.05f; sk.fieldOfView = 50f; CharacterController lc = Ich.GetComponent<CharacterController>(); FieldInfo drei = typeof(PlayerCharacter).GetField("thirdPerson", Alles); drei.SetValue(PlayerCharacter.Local, true); Vector3 anfang = Ich.transform.position; var ton = new float[1024];
+        { int f0 = Time.frameCount; float z0 = Time.realtimeSinceStartup; yield return 2f; Schreibe($"Lobby: {(Time.frameCount - f0) / (Time.realtimeSinceStartup - z0):F0} FPS, {SystemInfo.graphicsDeviceName}, Akku {SystemInfo.batteryStatus} {SystemInfo.batteryLevel}");
+        }
+        ShadowQuality sq = QualitySettings.shadows; QualitySettings.shadows = ShadowQuality.Disable; AudioSource[] musik = UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(x => x.isPlaying).ToArray(); foreach (AudioSource x in musik) x.mute = true;
+        foreach ((string was, float tempo) in new[] { ("Stehen", 0f), ("Gehen", 3.3f), ("Rennen", 5.8f) })
+        {
+            Ich.Teleport(new Vector3(-3f, -3.88f, 8f), Quaternion.Euler(0, 90, 0)); yield return 0.8f; int klingt = 0; float t = Time.realtimeSinceStartup, laut = 0f; int bild = 0, frame = -1;
+            while (Time.realtimeSinceStartup < t + 1.15f)
+            {
+                if (frame != Time.frameCount) { frame = Time.frameCount; lc.Move(Vector3.right * tempo * Time.deltaTime); AudioListener.GetOutputData(ton, 0); laut = Mathf.Max(laut, Mathf.Sqrt(ton.Average(x => x * x))); if (Feld<AudioSource>(PlayerCharacter.Local, "feet").isPlaying) klingt++; }
+                sk.transform.position = Ich.transform.position + new Vector3(0.4f, 0.1f, -2.4f); sk.transform.LookAt(Ich.transform.position + Vector3.down * 0.1f);
+                if (tempo > 5f && bild < 4 && Time.realtimeSinceStartup > t + 0.35f + bild * 0.13f) Bild("90_Rennen" + bild++); yield return 0f;
+            }
+            Schreibe($"{was}: Lautstaerke hoechstens {laut:F3}, Weg {Ich.transform.position.x + 1f:F1} m, Schritt klingt in {klingt} Bildern, {Feld<string>(PlayerCharacter.Local, "state")}, Clip {Feld<AudioClip>(PlayerCharacter.Local, "footstep")}, Lautstaerke gesamt {AudioListener.volume}, Ohr {UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled)}, stumm {EditorUtility.audioMasterMute}");
+        }
+        QualitySettings.shadows = sq; foreach (AudioSource x in musik) x.mute = false; drei.SetValue(PlayerCharacter.Local, false); sk.enabled = false; Ich.Teleport(anfang, Quaternion.identity);
+        lobby.SetReady(true); ende = Time.realtimeSinceStartup + 25f; while (MatchManager.Instance.CurrentState != MatchManager.MatchState.Playing && Time.realtimeSinceStartup < ende) yield return 0.2f; yield return 2.5f;
+        Ich.Teleport(new Vector3(2f, -2.25f, -22.9f), Quaternion.Euler(-8f, 180f, 0)); yield return 4f; Bild("91_Wand_an"); yield return 0.4f;
+        Ich.Teleport(new Vector3(13.2f, -2.25f, -17.0f), Quaternion.LookRotation(new Vector3(1.8f, 0, -1.2f))); yield return 1.2f; Bild("94_Hell_ruhig"); yield return 0.4f; Ich.Teleport(new Vector3(13.6f, -2.25f, -17.9f), Quaternion.LookRotation(new Vector3(1.4f, 0, 0.1f))); for (int i = 0; i < 4; i++) { yield return 0.45f; Bild("94_Hell" + i); }
+        foreach (Role rolle in new[] { Role.Active, Role.Hacked, Role.Hologram, Role.Active })
+        {
+            MatchManager.Instance.StartTest(rolle); float t = Time.realtimeSinceStartup; while (R.CurrentPhase != Phase.Hunt && Time.realtimeSinceStartup < t + 15f) yield return 0.1f; yield return 1.5f; R.TryGetLocal(out GameRules.Seat ich);
+            Schreibe($"== {rolle}: nach {Time.realtimeSinceStartup - t:F1}s, ich {ich.role} (richtig {ich.role == rolle}), gehackt {GameRules.NameOf(R.HackedId)}, dunkel {MatchManager.Instance.IsDark}, Schluessel {InventoryManager.LocalInstance.HasItemOfType(ItemType.Key)}, Lampe {InventoryManager.LocalInstance.HasItemOfType(ItemType.Flashlight)}, Batterie {InventoryManager.LocalInstance.HasItemOfType(ItemType.Battery)}, Bots {UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Length}: {Sitze()}"); Bild("92_Rolle_" + rolle); yield return 0.4f;
+            R.TryGet(R.HackedId, out GameRules.Seat ki);
+            if (rolle == Role.Active && sk != null)
+            {
+                Ruf(FlashlightController.LocalInstance, "SetFlashlightServerRpc", true); Ich.Teleport(new Vector3(2f, -2.25f, -22.9f), Quaternion.Euler(0f, 180f, 0)); yield return 3f; Bild("91_Wand_dunkel"); yield return 0.4f;
+                // Wer sitzt in den Kammern?
+                sk.enabled = true; Pose st = House.Instance.Chair(ki.chamber); sk.transform.position = st.position + st.rotation * new Vector3(1.4f, 1.5f, 0.9f); sk.transform.LookAt(st.position + Vector3.up * 0.75f); yield return 0.6f; Bild("93_Gehackter_sitzt"); yield return 0.4f; sk.enabled = false; UnityEngine.Object.Destroy(sk.gameObject);
+                // Leiche: langsam hingehen
+                Ich.Teleport(new Vector3(13.2f, -2.25f, -17.0f), Quaternion.LookRotation(new Vector3(1.8f, 0, -1.2f))); yield return 1.2f; Bild("94_Leiche_ruhig"); yield return 0.4f;
+                Vector3 zu = new Vector3(14.1f, -2.25f, -17.9f); Ich.Teleport(zu, Quaternion.LookRotation(new Vector3(14.99f - zu.x, 0, -18.1f - zu.z))); for (int i = 0; i < 5; i++) { yield return i == 0 ? 0.12f : 0.35f; Bild("94_Leiche" + i); } yield return 2.5f; Bild("94_Leiche_wieder"); yield return 0.3f;
+                // Monster zaehlen (stehen in der Bibliothek)
+                Ich.Teleport(ItemSpawner.Instance.RandomFloorPoint(8) + Vector3.up * 1.05f, Quaternion.identity); int gesehen = 0; bool da = false; float bis = Time.realtimeSinceStartup + 75f; while (Time.realtimeSinceStartup < bis) { bool jetzt = Monster().Any(m => m.parent == null); if (jetzt && !da) { gesehen++; Ich.Teleport(Ich.transform.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(Monster().First(m => m.parent == null).position - Ich.transform.position, Vector3.up))); yield return 1.2f; Bild("95_Monster" + gesehen % 4); } da = jetzt; yield return 0.2f; } Schreibe($"Monster in 75 s: {gesehen}");
+            }
+            else if (rolle == Role.Active)
+            {
+                Vector3 vor = House.Instance.DoorFront(ki.chamber); Pose st = House.Instance.Chair(ki.chamber); Ich.Teleport(vor + Vector3.up * 1.05f, Quaternion.LookRotation(Vector3.ProjectOnPlane(st.position - vor, Vector3.up))); Ruf(FlashlightController.LocalInstance, "SetFlashlightServerRpc", true);
+                IEnumerator w = Waehle(ki.chamber, ""); while (w.MoveNext()) yield return w.Current; yield return 4f; Bild("96_Tuer_offen"); yield return 4f; Schreibe($"Danach Phase {R.CurrentPhase}: {Sitze()}");
+            }
+            else { yield return 2f; if (rolle == Role.Hacked) { RulesUI.Watch(true); yield return 2f; Bild("92_Gehackt_schaut"); yield return 0.3f; } }
+        }
+        GameFlow.PlayerName = vorher;
+    }
+
     private static IEnumerator Waehle(int kammer, string bild)
     {
         Setze("voteOpensAt", 0f); yield return 0.2f;

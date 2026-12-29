@@ -109,20 +109,23 @@ public class MonsterSpawner : NetworkBehaviour
 
         // No good spot near anyone: try again shortly
         // The more mistakes, the more often
-        nextTime = Time.time + (TryAppear() ? Random.Range(minPause, maxPause) / (1f + 0.5f * GameRules.Instance.Mistakes) : 2f);
+        nextTime = Time.time + (TryAppear() ? Random.Range(minPause, maxPause) / (1f + 0.4f * GameRules.Instance.Mistakes) / Mathf.Max(1, NetworkManager.ConnectedClientsIds.Count) : 2f);
     }
 
     private bool TryAppear()
     {
         if (monsters.Length == 0) return false;
         var players = new List<NetworkObject>();
+        var real = new List<NetworkObject>();
         GameRules rules = GameRules.Instance;
         for (int i = 0; i < rules.Count; i++)
         {
             GameRules.Seat seat = rules.Get(i);
             Transform body = seat.LooksActive ? rules.BodyOf(seat.id) : null;
-            if (body != null && !body.GetComponent<PlayerCharacter>().IsHiding) players.Add(body.GetComponent<NetworkObject>());
+            if (body != null && !body.GetComponent<PlayerCharacter>().IsHiding) (body.TryGetComponent(out Bot _) ? players : real).Add(body.GetComponent<NetworkObject>());
         }
+        // Nobody is scared if only the AI or a test player sees it
+        if (real.Count > 0 && (players.Count == 0 || Random.value < 0.85f)) players = real;
         if (players.Count == 0) return false;
 
         NetworkObject target = players[Random.Range(0, players.Count)];
@@ -151,15 +154,18 @@ public class MonsterSpawner : NetworkBehaviour
 
         Vector3 feet = target.transform.position + Vector3.down;
         int first = Random.Range(0, spots.points.Length);
-        for (int k = 0; k < spots.points.Length; k++)
+        bool run = Random.value < runChance;
+        // Somebody who just stands there and stares should be seen: first look for a spot in front of the player
+        for (int k = run ? spots.points.Length : 0; k < spots.points.Length * 2; k++)
         {
             int i = (first + k) % spots.points.Length;
+            if (k < spots.points.Length && Vector3.Dot((spots.points[i] - feet).normalized, target.transform.forward) < 0.7f) continue;
             Vector3 point = spots.points[i];
             if (spots.pointOnFurniture[i] || Mathf.Abs(point.y - feet.y) > 0.6f) continue;
             float distance = Vector3.Distance(point, feet);
             if (distance < minDistance || distance > maxDistance || !IsFree(point, target.transform)) continue;
 
-            Appear(point, target, Random.value < runChance ? Kind.Run : Kind.Stand, spots.roomNames[spots.pointRooms[i]]);
+            Appear(point, target, run ? Kind.Run : Kind.Stand, spots.roomNames[spots.pointRooms[i]]);
             return true;
         }
         return false;
@@ -334,7 +340,7 @@ public class MonsterSpawner : NetworkBehaviour
         body.LookAt(player.position, 1f);
         Transform t = body.go.transform;
         PlayerCharacter look = player.GetComponent<PlayerCharacter>();
-        if (kind == Kind.Window) AddFaceLight(body);
+        if (kind != Kind.Run) AddFaceLight(body, kind == Kind.Window ? 2.6f : 1.3f);
 
         Play(body, appearSound, 0.7f);
         if (kind == Kind.Window) Play(body, windowSounds);
@@ -356,7 +362,7 @@ public class MonsterSpawner : NetworkBehaviour
             {
                 running = true;
                 body.animator.SetFloat("Speed", runSpeed / runPace);
-                body.animator.CrossFadeInFixedTime("Run", 0.15f);
+                body.animator.CrossFadeInFixedTime("MonsterRun", 0.15f);
                 Play(body, monster.runSounds);
             }
 
@@ -394,14 +400,14 @@ public class MonsterSpawner : NetworkBehaviour
     }
 
     /// <summary>Outside it is too dark to see anything, so the face gets a little cold light.</summary>
-    private static void AddFaceLight(Body body)
+    private static void AddFaceLight(Body body, float brightness)
     {
         Light light = new GameObject("FaceLight").AddComponent<Light>();
         light.transform.SetParent(body.go.transform, false);
         light.transform.localPosition = new Vector3(0f, 1.35f, 0.4f);
         light.color = new Color(0.65f, 0.8f, 1f);
         light.range = 2f;
-        light.intensity = 2.6f;
+        light.intensity = brightness;
         light.renderMode = LightRenderMode.ForcePixel;
     }
 }

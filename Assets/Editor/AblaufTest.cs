@@ -29,7 +29,7 @@ public static partial class AblaufTest
             SessionState.SetBool("AblaufTest", false);
             log = new StringBuilder();
             Application.logMessageReceived += Mitschreiben;
-            lauf = SessionState.GetString("AblaufArt", "") == "Regeln" ? RegelLauf() : Lauf();
+            lauf = SessionState.GetString("AblaufArt", "") switch { "Regeln" => RegelLauf(), "Rollen" => RollenLauf(), _ => Lauf() };
             EditorApplication.update += Schritt;
         };
     }
@@ -38,6 +38,8 @@ public static partial class AblaufTest
     private static void Starten() => Beginne("");
     [MenuItem("Tools/Game/Regeln testen (Play Mode)")]
     private static void StartenRegeln() => Beginne("Regeln");
+    [MenuItem("Tools/Game/Rollen testen (Play Mode)")]
+    private static void StartenRollen() => Beginne("Rollen");
 
     private static void Beginne(string art)
     {

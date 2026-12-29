@@ -80,6 +80,18 @@ public class Bot : NetworkBehaviour
         brain = StartCoroutine(Think());
     }
 
+    /// <summary>For testing: an ordinary player again, somewhere in the house.</summary>
+    public void StartOver()
+    {
+        StopAllCoroutines();
+        impostor = hologram = crouching.Value = false;
+        stampAt = -1;
+        hasLamp.Value = true;
+        if (ItemSpawner.Instance.RoomAt(transform.position + Vector3.down) < 0)
+            GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(ItemSpawner.Instance.RandomFloorPoint(Random.Range(0, ItemSpawner.Instance.roomNames.Length)) + Vector3.up, transform.rotation, transform.localScale);
+        brain = StartCoroutine(Think());
+    }
+
     public void GoAndStamp(int chamber) => stampAt = chamber;
 
     // --- What to do next (server) ---

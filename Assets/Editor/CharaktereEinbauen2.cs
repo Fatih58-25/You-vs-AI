@@ -34,7 +34,7 @@ public static partial class CharaktereEinbauen
         {
             foreach (string o in new[] { Vorlagen, Monster, Karten }) Directory.CreateDirectory(o);
             AssetDatabase.Refresh();
-            Animationen();
+            Animationen(); Rennen();
             AnimatorController steuerung = Steuerung();
             foreach (var f in Spielbar) Vorlage(f, Vorlagen, steuerung);
             foreach (var f in Gruselig) Vorlage(f, Monster, steuerung);
@@ -72,11 +72,11 @@ public static partial class CharaktereEinbauen
         foreach (var z in m.states) m.RemoveState(z.state);
         while (c.layers.Length > 1) c.RemoveLayer(1);
 
-        foreach ((string name, string clip) in new[] { ("Idle", "Idle"), ("Walk", "Catwalk"), ("Run", "Fast Run"), ("Jump", "Jumping"), ("Sit", "Sitting Down"), ("Injured", "Injured Walking"),
+        foreach ((string name, string clip) in new[] { ("Idle", "Idle"), ("Walk", "Catwalk"), ("Run", "Jog"), ("MonsterRun", "Fast Run"), ("Jump", "Jumping"), ("Sit", "Sitting Down"), ("Injured", "Injured Walking"),
             ("SneakIdle", "Ninja Idle"), ("Sneak", "Sneak Walk"), ("Dance0", "Belly Dance"), ("Dance1", "Locking Hip Hop Dance"), ("Dance2", "Locking Hip Hop Dance|2"), ("Dance3", "Snake Hip Hop Dance"), ("Dance4", "Dancing"), ("Dance5", "Thriller Part 2"), ("Die", "Dying Backwards") })
         {
             AnimatorState z = m.AddState(name);
-            z.motion = Clip(clip); z.iKOnFeet = true; z.speedParameter = "Speed"; z.speedParameterActive = true;
+            z.motion = Clip(clip); z.iKOnFeet = clip != "Jog"; z.speedParameter = "Speed"; z.speedParameterActive = true;
             if (name == "Idle") m.defaultState = z;
         }
 
@@ -126,6 +126,7 @@ public static partial class CharaktereEinbauen
         void Liste<T>(SerializedProperty p, IList<T> w, Action<SerializedProperty, T> setze) { p.arraySize = w.Count; for (int i = 0; i < w.Count; i++) setze(p.GetArrayElementAtIndex(i), w[i]); }
         void Orte(string n, IList<Vector3> w) => Liste(so.FindProperty(n), w, (p, v) => p.vector3Value = v);
         void Toene(SerializedProperty p, params string[] n) => Liste(p, n, (e, v) => e.objectReferenceValue = Ton(v));
+        so.FindProperty("runPace").floatValue = 3.42f; so.FindProperty("minPause").floatValue = 12f; so.FindProperty("maxPause").floatValue = 28f; so.FindProperty("runChance").floatValue = 0.3f;
         Orte("windows", ort); Orte("windowInward", innen);
         Orte("cages", new[] { Ort(28.9f, 18.95f, -3.4f), Ort(27.85f, 27.4f, -3.4f) }); // neben dem Kram, der in den Kaefigen liegt
         Liste(so.FindProperty("monsters"), Gruselig, (p, g) =>
@@ -240,11 +241,11 @@ public static partial class CharaktereEinbauen
         var s = new SerializedObject(p);
         s.FindProperty("placeholder").objectReferenceValue = g.transform.Find("Capsule").GetComponent<Renderer>();
         s.FindProperty("view").objectReferenceValue = g.GetComponentInChildren<Camera>(true);
-        foreach ((string feld, string clip) in new[] { ("walkPace", "Catwalk"), ("runPace", "Fast Run"), ("injuredPace", "Injured Walking"), ("sneakPace", "Sneak Walk") })
+        foreach ((string feld, string clip) in new[] { ("walkPace", "Catwalk"), ("runPace", "Jog"), ("injuredPace", "Injured Walking"), ("sneakPace", "Sneak Walk") })
         {
             float t = Schritttempo(clip); if (t > 0.3f) s.FindProperty(feld).floatValue = t;
         }
-        var fps = new SerializedObject(g.GetComponent<FPSController>()); fps.FindProperty("walkSpeed").floatValue = 3.3f; fps.ApplyModifiedPropertiesWithoutUndo();
+        var fps = new SerializedObject(g.GetComponent<FPSController>()); fps.FindProperty("walkSpeed").floatValue = 3.3f; fps.FindProperty("sprintSpeed").floatValue = 5.8f; fps.ApplyModifiedPropertiesWithoutUndo();
         s.ApplyModifiedPropertiesWithoutUndo();
         PrefabUtility.SaveAsPrefabAsset(g, pfad); PrefabUtility.UnloadPrefabContents(g);
     }

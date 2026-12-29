@@ -200,19 +200,12 @@ public class MatchManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
-        // For testing (host, only while developing): P switches the power off and on, someone else gets hacked. With O it is you
-        if (GameRules.Developing && !GameFlow.InputBlocked && (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.O)))
-        {
-            GameRules.Instance.TestHack(Input.GetKeyDown(KeyCode.O));
-            SetPowerOut(!PowerOut);
-            // Whoever skips the search still gets what is needed for the dark
-            if (PowerOut && InventoryManager.LocalInstance != null)
-                foreach (ItemSpawner.Entry entry in ItemSpawner.Instance.items)
-                {
-                    ItemData item = entry.prefab.GetComponent<WorldItem>().ItemData;
-                    if (System.Array.IndexOf(itemsForPowerCut, item.itemType) >= 0) InventoryManager.LocalInstance.Give(item);
-                }
-        }
+        // For testing (host, only while developing): play a certain role right after the power cut. As typed letters,
+        // because the key codes of umlauts depend on the keyboard
+        string typed = GameRules.Developing && currentState.Value == MatchState.Playing && !PauseMenuUI.IsOpen && !LobbyUI.UsesKeys ? Input.inputString.ToLowerInvariant() : "";
+        if (typed.Contains("\u00e4")) StartTest(GameRules.Role.Active);
+        else if (typed.Contains("\u00f6")) StartTest(GameRules.Role.Hacked);
+        else if (typed.Contains("\u00fc")) StartTest(GameRules.Role.Hologram);
 
         if (currentState.Value == MatchState.Playing && !powerCutDone && Time.time >= nextSupply)
         {
@@ -228,6 +221,25 @@ public class MatchManager : NetworkBehaviour
                 countdownTimer.Value = 0f;
                 StartCoroutine(StartMatchSequence());
             }
+        }
+    }
+
+    /// <summary>Works again and again during a match, so all roles can be tried one after the other.</summary>
+    public void StartTest(GameRules.Role role)
+    {
+        if (!GameRules.Instance.PrepareTest(role)) return;
+        powerCutDone = true;
+        if (!PowerOut)
+        {
+            SetPowerOut(true);
+            powerOutSince = Time.time - flickerSeconds + 1.5f; // only a short flicker
+        }
+        // Whoever skips the search still gets what is needed for the dark
+        if (InventoryManager.LocalInstance == null) return;
+        foreach (ItemSpawner.Entry entry in ItemSpawner.Instance.items)
+        {
+            ItemData item = entry.prefab.GetComponent<WorldItem>().ItemData;
+            if (System.Array.IndexOf(itemsForPowerCut, item.itemType) >= 0) InventoryManager.LocalInstance.Give(item);
         }
     }
 

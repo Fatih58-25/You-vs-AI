@@ -24,6 +24,7 @@ public class House : MonoBehaviour
     [SerializeField] private AudioClip lockSound;
     [SerializeField] private AudioClip elevatorSound;
     [SerializeField] private AudioClip elevatorDoorSound;
+    [SerializeField] private AudioClip[] corpseSounds = new AudioClip[0];
 
     private class Chamber
     {
@@ -117,6 +118,8 @@ public class House : MonoBehaviour
             c.chair = new Pose(new Vector3(seat.x, Origin.y, seat.z) + ahead.normalized * 0.04f, Quaternion.LookRotation(ahead));
         }
 
+        foreach (Animator dead in GetComponentsInChildren<Animator>()) dead.gameObject.AddComponent<Corpse>();
+
         exitLeaves = new[] { parts["Ausgangstuer_L"], parts["Ausgangstuer_R"] };
         exitClosed = new[] { exitLeaves[0].rotation, exitLeaves[1].rotation };
     }
@@ -176,6 +179,61 @@ public class House : MonoBehaviour
                 default:
                     RulesUI.Watch(true);
                     break;
+            }
+        }
+    }
+
+    /// <summary>Lies on a table in the morgue. Whoever comes too close is in for a surprise, only on the own computer.</summary>
+    private class Corpse : MonoBehaviour
+    {
+        private const float Reach = 1.7f, Up = 0.13f, Hold = 1.3f, Down = 1.9f;
+        private Animator body;
+        private Transform spine, chest, head;
+        private readonly Transform[] arms = new Transform[4];
+        private float since = float.MaxValue, ready;
+
+        void Start()
+        {
+            body = GetComponent<Animator>();
+            body.SetFloat("Speed", 0f); // no breathing
+            body.Play("Idle", 0, 0.06f);
+            spine = body.GetBoneTransform(HumanBodyBones.Spine);
+            chest = body.GetBoneTransform(HumanBodyBones.Chest);
+            head = body.GetBoneTransform(HumanBodyBones.Head);
+            arms[0] = body.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            arms[1] = body.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            arms[2] = body.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            arms[3] = body.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            foreach (SkinnedMeshRenderer skin in GetComponentsInChildren<SkinnedMeshRenderer>()) skin.updateWhenOffscreen = true;
+        }
+
+        void LateUpdate()
+        {
+            FPSController player = FPSController.LocalInstance;
+            if (player == null) return;
+            since += Time.deltaTime;
+            Vector3 way = player.transform.position - head.position;
+            if (since > Up + Hold + Down && Time.time > ready && GameRules.LocalIsFree && Mathf.Abs(way.y) < 1.5f && new Vector2(way.x, way.z).magnitude < Reach)
+            {
+                since = 0f;
+                ready = Time.time + Random.Range(50f, 120f);
+                foreach (AudioClip clip in Instance.corpseSounds) PlayAt(clip, head.position);
+            }
+            if (since > Up + Hold + Down) return;
+
+            float amount = since < Up ? since / Up : since < Up + Hold ? 1f : Mathf.SmoothStep(1f, 0f, (since - Up - Hold) / Down);
+            float shiver = (Mathf.PerlinNoise(Time.time * 22f, 0f) - 0.5f) * 14f * amount;
+            spine.rotation = Quaternion.AngleAxis(50f * amount + shiver, transform.right) * spine.rotation;
+            chest.rotation = Quaternion.AngleAxis(25f * amount, transform.right) * chest.rotation;
+            Vector3 eyes = player.transform.position + Vector3.up * 0.6f;
+            head.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(head.forward, eyes - head.position), amount * 0.9f) * head.rotation;
+            // Both arms reach for the player
+            for (int i = 0; i < 4; i += 2)
+            {
+                Vector3 goal = eyes + Vector3.down * 0.3f;
+                arms[i].rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(arms[i + 1].position - arms[i].position, goal - arms[i].position), amount * 0.85f) * arms[i].rotation;
+                Transform hand = arms[i + 1].GetChild(0);
+                arms[i + 1].rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(hand.position - arms[i + 1].position, goal - arms[i + 1].position), amount * 0.8f) * arms[i + 1].rotation;
             }
         }
     }
