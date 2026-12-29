@@ -5,11 +5,13 @@ public class FlashlightController : NetworkBehaviour
 {
     public static FlashlightController LocalInstance { get; private set; }
 
-    [Header("References")]
+    [Header("References (3rd-Person / World Model)")]
     [SerializeField] private Light flashlightLight;
     [SerializeField] private GameObject flashlightModel;
 
-    [Header("Controls")]
+    [Header("FPS Viewmodel (Only Owner Sees in 1st-Person)")]
+    [SerializeField] private GameObject fpsFlashlightModel;
+    [SerializeField] private Light fpsFlashlightLight;
 
     [Header("Battery Settings")]
     [SerializeField] private float maxBattery = 100f;
@@ -40,36 +42,56 @@ public class FlashlightController : NetworkBehaviour
     );
 
     public bool IsOn => IsOnNetwork.Value;
-    public Transform Model => flashlightModel.transform;
-    public Transform LightTransform => flashlightLight.transform;
+    public Transform Model => flashlightModel != null ? flashlightModel.transform : null;
+    public Transform LightTransform => flashlightLight != null ? flashlightLight.transform : null;
+    public Transform FpsModel => fpsFlashlightModel != null ? fpsFlashlightModel.transform : null;
+
+    public bool HasFpsViewModel => fpsFlashlightModel != null;
     public float BatteryPercent => Mathf.Clamp01(currentBattery / maxBattery);
     public bool IsLowBattery => IsOwner ? (BatteryPercent <= lowBatteryThreshold) : IsLowBatteryNetwork.Value;
 
+    private bool isFirstPerson = true;
+    private bool isSuppressed = false;
+    private bool UseFpsView => IsOwner && isFirstPerson && fpsFlashlightModel != null;
+    private Light ActiveLight => (UseFpsView && fpsFlashlightLight != null) ? fpsFlashlightLight : flashlightLight;
+
+    private Renderer[] worldRenderers;
     private float currentBattery;
     private float flickerSeed;
     private InventoryManager inventory;
     private GUIStyle promptStyle;
 
+    void Awake()
+    {
+        CacheWorldRenderers();
+    }
+
+    private void CacheWorldRenderers()
+    {
+        if (worldRenderers == null && flashlightModel != null)
+            worldRenderers = flashlightModel.GetComponentsInChildren<Renderer>(true);
+    }
+
     public override void OnNetworkSpawn()
     {
+        CacheWorldRenderers();
+
         flickerSeed = Random.Range(0f, 100f);
         currentBattery = maxBattery;
 
         IsOnNetwork.OnValueChanged += OnFlashlightStateChanged;
         HasFlashlightNetwork.OnValueChanged += OnHasFlashlightChanged;
 
-        // Tüm oyuncularda başlangıç durumunu uygula
-        ApplyModelState(HasFlashlightNetwork.Value);
-        ApplyLightState(IsOnNetwork.Value);
-
-        if (!IsOwner) return;
-
-        LocalInstance = this;
-        inventory = GetComponent<InventoryManager>();
-        if (inventory != null)
+        if (IsOwner)
         {
-            inventory.OnItemUsed += HandleItemUsed;
+            LocalInstance = this;
+            inventory = GetComponent<InventoryManager>();
+            if (inventory != null)
+                inventory.OnItemUsed += HandleItemUsed;
         }
+
+        ApplyModelState(GetCurrentHasFlashlight());
+        ApplyLightState(IsOnNetwork.Value);
     }
 
     public override void OnNetworkDespawn()
@@ -78,12 +100,25 @@ public class FlashlightController : NetworkBehaviour
         HasFlashlightNetwork.OnValueChanged -= OnHasFlashlightChanged;
 
         if (IsOwner && inventory != null)
-        {
             inventory.OnItemUsed -= HandleItemUsed;
-        }
 
         if (LocalInstance == this)
             LocalInstance = null;
+    }
+
+    private bool GetCurrentHasFlashlight()
+    {
+        return (IsOwner && inventory != null) ? inventory.HasFlashlight() : HasFlashlightNetwork.Value;
+    }
+
+    /// <summary>PlayerCharacter tarafından 1./3. şahıs ve hologram/ölüm/oturma durumlarında çağrılır.</summary>
+    public void SetViewState(bool firstPerson, bool suppressed)
+    {
+        if (isFirstPerson == firstPerson && isSuppressed == suppressed) return;
+        isFirstPerson = firstPerson;
+        isSuppressed = suppressed;
+        ApplyModelState(GetCurrentHasFlashlight());
+        ApplyLightState(IsOnNetwork.Value);
     }
 
     private void OnFlashlightStateChanged(bool previousValue, bool newValue)
@@ -98,32 +133,60 @@ public class FlashlightController : NetworkBehaviour
 
     private void ApplyModelState(bool hasFlashlight)
     {
+        CacheWorldRenderers();
+        bool visible = hasFlashlight && !isSuppressed;
+        bool showFps = UseFpsView;
+
+        if (fpsFlashlightModel != null)
+            fpsFlashlightModel.SetActive(showFps && visible);
+
         if (flashlightModel != null)
-            flashlightModel.SetActive(hasFlashlight);
+        {
+            flashlightModel.SetActive(visible);
+
+            // FPS modundayken kendi gövdemizin gölgesi zaten kapalı olduğu için el fenerinin renderer'larını gizle
+            if (worldRenderers != null)
+            {
+                bool showWorldMesh = !showFps;
+                for (int i = 0; i < worldRenderers.Length; i++)
+                {
+                    if (worldRenderers[i] != null)
+                        worldRenderers[i].enabled = showWorldMesh;
+                }
+            }
+        }
     }
 
     private void ApplyLightState(bool on)
     {
-        if (flashlightLight != null)
+        bool shouldLight = on && !isSuppressed;
+        Light active = ActiveLight;
+
+        if (flashlightLight != null && flashlightLight != active)
+            flashlightLight.enabled = false;
+
+        if (fpsFlashlightLight != null && fpsFlashlightLight != active)
+            fpsFlashlightLight.enabled = false;
+
+        if (active != null)
         {
-            flashlightLight.enabled = on;
-            if (on) flashlightLight.intensity = baseIntensity;
+            active.enabled = shouldLight;
+            if (shouldLight) active.intensity = baseIntensity;
         }
     }
 
     void Update()
     {
-        // Işık titremesi ve kısılması TÜM oyuncularda çalışsın
-        if (IsOnNetwork.Value && flashlightLight != null)
+        Light active = ActiveLight;
+        if (IsOnNetwork.Value && !isSuppressed && active != null)
         {
-            UpdateLightIntensity();
+            UpdateLightIntensity(active);
         }
 
         if (!IsOwner) return;
 
         bool hasFlashlight = inventory != null && inventory.HasFlashlight();
 
-        // Feneri aldığında veya bıraktığında diğer oyunculara bildir
         if (hasFlashlight != HasFlashlightNetwork.Value)
         {
             ApplyModelState(hasFlashlight);
@@ -137,23 +200,16 @@ public class FlashlightController : NetworkBehaviour
             return;
         }
 
-        // Envanter açıkken F / R kısayollarını engelle
         if (!inventory.IsOpen && !GameFlow.InputBlocked)
         {
             if (Keys.Down(GameKey.Flashlight))
             {
                 if (IsOnNetwork.Value)
-                {
                     SetFlashlightServerRpc(false);
-                }
                 else if (currentBattery > 0.1f)
-                {
                     SetFlashlightServerRpc(true);
-                }
                 else
-                {
                     Debug.Log("[Flashlight] Pil bitti!");
-                }
             }
 
             if (Keys.Down(GameKey.Reload))
@@ -162,32 +218,26 @@ public class FlashlightController : NetworkBehaviour
             }
         }
 
-        // Pil tüketimi (sadece sahibi hesaplar)
         if (IsOnNetwork.Value)
         {
             float drainPerSec = maxBattery / Mathf.Max(1f, drainDurationSeconds);
             currentBattery = Mathf.Max(0f, currentBattery - drainPerSec * Time.deltaTime);
 
             if (currentBattery <= 0f)
-            {
                 SetFlashlightServerRpc(false);
-            }
         }
 
-        // Düşük pil durumunu ağa bildir (diğer oyuncular da titremeyi görsün)
         bool isLowNow = BatteryPercent <= lowBatteryThreshold;
         if (isLowNow != IsLowBatteryNetwork.Value)
-        {
             SetLowBatteryServerRpc(isLowNow);
-        }
     }
 
-    private void UpdateLightIntensity()
+    private void UpdateLightIntensity(Light targetLight)
     {
         bool low = IsOwner ? (BatteryPercent <= lowBatteryThreshold) : IsLowBatteryNetwork.Value;
         if (!low)
         {
-            flashlightLight.intensity = Mathf.Lerp(flashlightLight.intensity, baseIntensity, Time.deltaTime * 10f);
+            targetLight.intensity = Mathf.Lerp(targetLight.intensity, baseIntensity, Time.deltaTime * 10f);
             return;
         }
 
@@ -197,7 +247,7 @@ public class FlashlightController : NetworkBehaviour
         float noise = Mathf.PerlinNoise(Time.time * flickerSpeed, flickerSeed);
         float flickerMultiplier = noise < 0.22f ? Random.Range(0.15f, 0.5f) : Mathf.Lerp(0.8f, 1.08f, noise);
 
-        flashlightLight.intensity = dimmedBase * flickerMultiplier;
+        targetLight.intensity = dimmedBase * flickerMultiplier;
     }
 
     private void TryReloadWithKey()

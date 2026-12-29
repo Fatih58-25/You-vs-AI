@@ -34,6 +34,8 @@ public class PlayerInteractor : NetworkBehaviour
     private Texture2D chevronCircleTexture;
     private Texture2D squareFillTexture;
     private Texture2D squareBorderTexture;
+    private Texture2D blockedIconTexture;
+
 
     public override void OnNetworkSpawn()
     {
@@ -94,6 +96,9 @@ public class PlayerInteractor : NetworkBehaviour
 
         if (!IsOwner || closestInteractable == null || RulesUI.Watching) return;
         if (playerCamera == null) return;
+                if (closestInteractable is Door door && !door.showIndicator)
+            return;
+
 
         Vector3 worldPos = closestInteractable.GetIndicatorWorldPosition();
         Vector3 screenPos = playerCamera.WorldToScreenPoint(worldPos);
@@ -108,9 +113,17 @@ public class PlayerInteractor : NetworkBehaviour
 
         bool canPress = closestDistance <= interactRange;
 
+                        bool isBlocked = false;
+        if (closestInteractable is WorldItem worldItem &&
+            worldItem.ItemData != null &&
+            InventoryManager.LocalInstance != null)
+        {
+            isBlocked = !CanShowPickupPrompt(InventoryManager.LocalInstance, worldItem.ItemData);
+        }
+
+
         if (canPress)
         {
-            // Sharp-cornered pure black square with thin gray border
             Rect squareRect = new Rect(
                 guiX - keySquareSize * 0.5f,
                 guiY - keySquareSize * 0.5f,
@@ -118,12 +131,25 @@ public class PlayerInteractor : NetworkBehaviour
                 keySquareSize
             );
             DrawBorderedSquare(squareRect, 2f);
-            string key = Keys.Label(GameKey.Interact).ToUpperInvariant();
-            // Long names like SHIFT have to fit into the square too
-            keyStyle.fontSize = key.Length == 1 ? keyFontSize : Mathf.Max(11, keyFontSize * 2 / (key.Length + 2));
-            GUI.Label(squareRect, key, keyStyle);
 
-            // Smaller circled chevron directly below the E square
+            if (isBlocked)
+            {
+                float pad = 8f;
+                Rect iconRect = new Rect(
+                    squareRect.x + pad,
+                    squareRect.y + pad,
+                    squareRect.width - pad * 2f,
+                    squareRect.height - pad * 2f
+                );
+                GUI.DrawTexture(iconRect, blockedIconTexture);
+            }
+            else
+            {
+                string key = Keys.Label(GameKey.Interact).ToUpperInvariant();
+                keyStyle.fontSize = key.Length == 1 ? keyFontSize : Mathf.Max(11, keyFontSize * 2 / (key.Length + 2));
+                GUI.Label(squareRect, key, keyStyle);
+            }
+
             Rect smallCircleRect = new Rect(
                 guiX - smallCircleSize * 0.5f,
                 squareRect.yMax + iconGap,
@@ -132,6 +158,7 @@ public class PlayerInteractor : NetworkBehaviour
             );
             GUI.DrawTexture(smallCircleRect, chevronCircleTexture);
         }
+
         else
         {
             // Larger circled chevron when approaching
@@ -192,6 +219,12 @@ public class PlayerInteractor : NetworkBehaviour
         {
             chevronCircleTexture = CreateChevronCircleTexture(128);
         }
+
+                if (blockedIconTexture == null)
+        {
+            blockedIconTexture = CreateBlockedIconTexture(128);
+        }
+
     }
 
     private Texture2D CreateChevronCircleTexture(int res)
@@ -258,11 +291,71 @@ public class PlayerInteractor : NetworkBehaviour
         return Vector2.Distance(p, a + ab * t);
     }
 
+        private Texture2D CreateBlockedIconTexture(int res)
+    {
+        Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+
+        Vector2 center = new Vector2((res - 1) * 0.5f, (res - 1) * 0.5f);
+        float outerRadius = res * 0.42f;
+        float thickness = res * 0.11f;
+        float innerRadius = outerRadius - thickness;
+
+        // Çapraz çizgi uçları (sol üst -> sağ alt)
+        Vector2 pStart = center + new Vector2(-outerRadius * 0.65f, outerRadius * 0.65f);
+        Vector2 pEnd = center + new Vector2(outerRadius * 0.65f, -outerRadius * 0.65f);
+
+        Color red = new Color(0.95f, 0.22f, 0.22f, 1f);
+
+        for (int y = 0; y < res; y++)
+        {
+            for (int x = 0; x < res; x++)
+            {
+                Vector2 p = new Vector2(x, y);
+                float dist = Vector2.Distance(p, center);
+
+                float outerMask = Mathf.Clamp01((outerRadius - dist) * 0.9f + 0.5f);
+                float ringMask = Mathf.Clamp01((dist - innerRadius) * 0.9f + 0.5f) * outerMask;
+
+                float slashDist = DistanceToSegment(p, pStart, pEnd);
+                float slashMask = Mathf.Clamp01((thickness * 0.5f - slashDist) * 0.9f + 0.5f) * outerMask;
+
+                float a = Mathf.Clamp01(Mathf.Max(ringMask, slashMask));
+                tex.SetPixel(x, y, new Color(red.r, red.g, red.b, a));
+            }
+        }
+
+        tex.Apply();
+        return tex;
+    }
+
+    private bool CanShowPickupPrompt(InventoryManager inv, ItemData item)
+    {
+        if (item.isStackable)
+        {
+            for (int i = 0; i < InventoryManager.SlotCount; i++)
+            {
+                InventorySlot s = inv.Slots[i];
+                if (!s.IsEmpty && s.item == item && s.amount < item.maxStack)
+                    return true;
+            }
+        }
+
+        if ((item.itemType == ItemType.Key || item.itemType == ItemType.Flashlight) && inv.HasItemOfType(item.itemType))
+            return false;
+
+        return inv.HasFreeSlot();
+    }
+
+
     void OnDestroy()
     {
         if (chevronCircleTexture != null) Destroy(chevronCircleTexture);
         if (squareFillTexture != null) Destroy(squareFillTexture);
         if (squareBorderTexture != null) Destroy(squareBorderTexture);
+        if (blockedIconTexture != null) Destroy(blockedIconTexture);
+
     }
 
     void OnDrawGizmosSelected()

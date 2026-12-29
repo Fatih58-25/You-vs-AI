@@ -3,7 +3,7 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
-/// Keeps all doors in sync for every player. Lives on the MatchManager object.
+/// Keeps all doors and their swing directions in sync for every player.
 /// One bit per door, so at most 64 doors.
 /// </summary>
 public class DoorManager : NetworkBehaviour
@@ -13,11 +13,18 @@ public class DoorManager : NetworkBehaviour
     public Door[] doors = new Door[0];
 
     [Header("Sound")]
-    [Tooltip("Used by all doors. Add as many as you like, one is picked at random each time. Every door plays it with a slightly different pitch.")]
+    [Tooltip("Used by all doors. Add as many as you like, one is picked at random each time.")]
     public AudioClip[] doorSounds = new AudioClip[0];
     [Range(0f, 1f)] public float doorVolume = 0.8f;
 
     private readonly NetworkVariable<ulong> openDoors = new NetworkVariable<ulong>(
+        0UL,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    // 0 = normal (+openAngles), 1 = reversed (-openAngles)
+    private readonly NetworkVariable<ulong> doorDirections = new NetworkVariable<ulong>(
         0UL,
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server
@@ -31,30 +38,40 @@ public class DoorManager : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         openDoors.OnValueChanged += OnDoorsChanged;
-        Apply(openDoors.Value, true);
+        doorDirections.OnValueChanged += OnDirectionsChanged;
+        Apply(openDoors.Value, doorDirections.Value, true);
     }
 
     public override void OnNetworkDespawn()
     {
         openDoors.OnValueChanged -= OnDoorsChanged;
+        doorDirections.OnValueChanged -= OnDirectionsChanged;
     }
 
     private void OnDoorsChanged(ulong previous, ulong current)
     {
-        Apply(current, false);
+        Apply(current, doorDirections.Value, false);
     }
 
-    private void Apply(ulong state, bool instant)
+    private void OnDirectionsChanged(ulong previous, ulong current)
+    {
+        Apply(openDoors.Value, current, false);
+    }
+
+    private void Apply(ulong state, ulong dirs, bool instant)
     {
         for (int i = 0; i < doors.Length; i++)
         {
             if (doors[i] == null) continue;
-            bool open = (state & (1UL << i)) != 0;
-            if (instant || doors[i].IsOpen != open) doors[i].SetOpen(open, instant);
+            ulong bit = 1UL << i;
+            bool open = (state & bit) != 0;
+            int dirSign = (dirs & bit) != 0 ? -1 : 1;
+
+            if (instant || doors[i].IsOpen != open)
+                doors[i].SetOpen(open, dirSign, instant);
         }
     }
 
-    /// <summary>Random door sound, never the same one twice in a row. Null if none is set.</summary>
     public AudioClip GetDoorSound(AudioClip previous)
     {
         AudioClip pick = null;
@@ -65,30 +82,74 @@ public class DoorManager : NetworkBehaviour
             count++;
             if (Random.Range(0, count) == 0) pick = clip;
         }
-        // Only one sound in the list: use it again
         return pick != null || System.Array.IndexOf(doorSounds, previous) < 0 ? pick : previous;
     }
 
     public void RequestToggle(int index)
     {
-        ToggleServerRpc(index);
+        ToggleServerRpc(index, 1);
+    }
+
+    public void RequestToggle(int index, int dirSign)
+    {
+        ToggleServerRpc(index, dirSign < 0 ? -1 : 1);
+    }
+
+    public void RequestOpen(int index, int dirSign)
+    {
+        OpenServerRpc(index, dirSign < 0 ? -1 : 1);
+    }
+
+        /// <summary>Throttled sync while a player is physically pushing a door partway open.</summary>
+    public void RequestPushProgress(int index, float progress)
+    {
+        if (!IsSpawned || index < 0 || index >= doors.Length || doors[index] == null || doors[index].locked) return;
+        PushProgressServerRpc(index, Mathf.Clamp(progress, -1.05f, 1.05f));
     }
 
     [ServerRpc(RequireOwnership = false)]
-    private void ToggleServerRpc(int index)
+    private void PushProgressServerRpc(int index, float progress, ServerRpcParams rpc = default)
+    {
+        if (index < 0 || index >= doors.Length || doors[index] == null || doors[index].locked) return;
+        PushProgressClientRpc(index, progress, rpc.Receive.SenderClientId);
+    }
+
+    [ClientRpc]
+    private void PushProgressClientRpc(int index, float progress, ulong senderId)
+    {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == senderId) return;
+        if (index >= 0 && index < doors.Length && doors[index] != null)
+            doors[index].ApplyRemotePush(progress);
+    }
+
+
+    [ServerRpc(RequireOwnership = false)]
+    private void ToggleServerRpc(int index, int dirSign)
     {
         if (index < 0 || index >= doors.Length || doors[index] == null || doors[index].locked) return;
 
         bool open = (openDoors.Value & (1UL << index)) == 0;
-        SetDoor(index, open);
+        SetDoor(index, open, dirSign);
         if (open && doors[index].autoCloseSeconds > 0f) StartCoroutine(AutoClose(index));
     }
 
+    [ServerRpc(RequireOwnership = false)]
+    private void OpenServerRpc(int index, int dirSign)
+    {
+        if (index < 0 || index >= doors.Length || doors[index] == null || doors[index].locked) return;
+
+        bool alreadyOpen = (openDoors.Value & (1UL << index)) != 0;
+        if (alreadyOpen) return;
+
+        SetDoor(index, true, dirSign);
+        if (doors[index].autoCloseSeconds > 0f) StartCoroutine(AutoClose(index));
+    }
+
     /// <summary>Server only.</summary>
-    public void SetOpen(int index, bool open)
+    public void SetOpen(int index, bool open, int dirSign = 1)
     {
         if (!IsServer) return;
-        SetDoor(index, open);
+        SetDoor(index, open, dirSign);
         if (open && doors[index].autoCloseSeconds > 0f) StartCoroutine(AutoClose(index));
     }
 
@@ -96,7 +157,7 @@ public class DoorManager : NetworkBehaviour
     public void SetChamber(int chamber, bool open)
     {
         foreach (Door door in doors)
-            if (IsServer && door != null && door.Chamber == chamber) SetDoor(door.index, open);
+            if (IsServer && door != null && door.Chamber == chamber) SetDoor(door.index, open, 1);
     }
 
     /// <summary>Server only: slams or opens the normal door closest to this place.</summary>
@@ -108,21 +169,28 @@ public class DoorManager : NetworkBehaviour
             if (door == null || door.locked || door.Chamber >= 0 || Mathf.Abs(door.Middle.y - 1f - place.y) > 1.5f) continue;
             if (best == null || (door.Middle - place).sqrMagnitude < (best.Middle - place).sqrMagnitude) best = door;
         }
-        if (IsServer && best != null) SetDoor(best.index, !best.IsOpen);
+        if (IsServer && best != null) SetDoor(best.index, !best.IsOpen, 1);
     }
 
-    private void SetDoor(int index, bool open)
+    private void SetDoor(int index, bool open, int dirSign)
     {
         ulong bit = 1UL << index;
-        openDoors.Value = open ? openDoors.Value | bit : openDoors.Value & ~bit;
+        if (open)
+        {
+            doorDirections.Value = dirSign < 0 ? (doorDirections.Value | bit) : (doorDirections.Value & ~bit);
+            openDoors.Value |= bit;
+        }
+        else
+        {
+            openDoors.Value &= ~bit;
+        }
     }
 
     private IEnumerator AutoClose(int index)
     {
         yield return new WaitForSeconds(doors[index].autoCloseSeconds);
-        // Wait until nobody stands in the doorway
         while (IsPlayerNear(doors[index].Center, 1.1f)) yield return new WaitForSeconds(0.25f);
-        SetDoor(index, false);
+        SetDoor(index, false, 1);
     }
 
     private bool IsPlayerNear(Vector3 position, float radius)
@@ -141,5 +209,6 @@ public class DoorManager : NetworkBehaviour
         if (!IsServer) return;
         StopAllCoroutines();
         openDoors.Value = 0UL;
+        doorDirections.Value = 0UL;
     }
 }

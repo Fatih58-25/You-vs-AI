@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class DisplaySettings : MonoBehaviour
@@ -9,9 +10,19 @@ public class DisplaySettings : MonoBehaviour
         FPS_30 = 30,
         FPS_60 = 60,
         FPS_90 = 90,
+        FPS_120 = 120,
         FPS_144 = 144,
         FPS_165 = 165,
+        FPS_200 = 200,
+        FPS_240 = 240,
         Custom = 0
+    }
+
+    public enum WindowMode
+    {
+        Fullscreen = 0,
+        Borderless = 1,
+        Windowed = 2
     }
 
     public enum CounterCorner
@@ -21,17 +32,40 @@ public class DisplaySettings : MonoBehaviour
         BottomLeft,
         BottomRight
     }
-        public enum InventoryStyle
+
+    public enum InventoryStyle
     {
         Legacy = 0,
         Modern = 1
     }
 
+    public static readonly int[] FpsOptions = { 30, 60, 90, 120, 144, 165, 200, 240 };
+
+    public static readonly Vector2Int[] SupportedResolutions =
+    {
+        new Vector2Int(640, 480),
+        new Vector2Int(800, 600),
+        new Vector2Int(1024, 768),
+        new Vector2Int(1280, 720),
+        new Vector2Int(1280, 800),
+        new Vector2Int(1366, 768),
+        new Vector2Int(1600, 900),
+        new Vector2Int(1920, 1080),
+        new Vector2Int(1920, 1200)
+    };
+
+    private const string KeyResolution = "Set_ResolutionIndex";
+    private const string KeyWindowMode = "Set_WindowMode";
+    private const string KeyFpsLimit = "Set_FpsLimitInt";
+
+    [Header("Display & Resolution")]
+    [SerializeField] private int resolutionIndex = 7; // 1920x1080
+    [SerializeField] private WindowMode windowMode = WindowMode.Borderless;
 
     [Header("Frame Rate & VSync")]
     [SerializeField] private bool enableVSync = false;
     [SerializeField] private FpsPreset fpsPreset = FpsPreset.FPS_60;
-    [SerializeField] [Range(24, 240)] private int customFpsLimit = 120;
+    [SerializeField] [Range(30, 240)] private int customFpsLimit = 120;
 
     [Header("FPS Counter")]
     [SerializeField] private bool showFpsCounter = true;
@@ -53,21 +87,41 @@ public class DisplaySettings : MonoBehaviour
     private GUIStyle fpsStyle;
 
     // --- Getters for Pause Menu ---
+    public int CurrentResolutionIndex => Mathf.Clamp(resolutionIndex, 0, SupportedResolutions.Length - 1);
+    public WindowMode CurrentWindowMode => windowMode;
     public bool EnableVSync => enableVSync;
     public FpsPreset CurrentFpsPreset => fpsPreset;
-    public int CustomFpsLimit => customFpsLimit;
+    public int CustomFpsLimit => Mathf.Clamp(customFpsLimit, 30, 240);
+    public int CurrentTargetFps => (fpsPreset == FpsPreset.Custom) ? CustomFpsLimit : Mathf.Clamp((int)fpsPreset, 30, 240);
     public bool ShowFpsCounter => showFpsCounter;
     public InventoryStyle CurrentInventoryStyle => inventoryStyle;
-
 
     void Awake()
     {
         // Coming back to the main menu: the settings from the start stay in charge
         if (Instance != null && Instance != this) return;
         Instance = this;
+
         inventoryStyle = (InventoryStyle)PlayerPrefs.GetInt("InventoryStyle", (int)inventoryStyle);
 
+        int defaultRes = GetDefaultResolutionIndex();
+        resolutionIndex = Mathf.Clamp(PlayerPrefs.GetInt(KeyResolution, defaultRes), 0, SupportedResolutions.Length - 1);
+        windowMode = (WindowMode)Mathf.Clamp(PlayerPrefs.GetInt(KeyWindowMode, (int)windowMode), 0, 2);
+
+        int savedFps = Mathf.Clamp(PlayerPrefs.GetInt(KeyFpsLimit, CurrentTargetFps), 30, 240);
+        if (Enum.IsDefined(typeof(FpsPreset), savedFps) && savedFps != 0)
+        {
+            fpsPreset = (FpsPreset)savedFps;
+        }
+        else
+        {
+            customFpsLimit = savedFps;
+            fpsPreset = FpsPreset.Custom;
+        }
+
         ApplyDisplaySettings();
+        if (!Application.isEditor)
+            ApplyResolutionSettings();
     }
 
     void OnValidate()
@@ -140,15 +194,50 @@ public class DisplaySettings : MonoBehaviour
 
         if (!enableVSync)
         {
-            int targetFps = (fpsPreset == FpsPreset.Custom)
-                ? Mathf.Clamp(customFpsLimit, 24, 240)
-                : (int)fpsPreset;
-
-            Application.targetFrameRate = targetFps;
+            Application.targetFrameRate = CurrentTargetFps;
         }
     }
 
+    public void ApplyResolutionSettings()
+    {
+        Vector2Int res = SupportedResolutions[CurrentResolutionIndex];
+        FullScreenMode mode = windowMode switch
+        {
+            WindowMode.Fullscreen => FullScreenMode.ExclusiveFullScreen,
+            WindowMode.Borderless => FullScreenMode.FullScreenWindow,
+            _ => FullScreenMode.Windowed
+        };
+
+        Screen.SetResolution(res.x, res.y, mode);
+    }
+
+    private static int GetDefaultResolutionIndex()
+    {
+        for (int i = 0; i < SupportedResolutions.Length; i++)
+        {
+            if (SupportedResolutions[i].x == Screen.width && SupportedResolutions[i].y == Screen.height)
+                return i;
+        }
+        return 7; // 1920x1080
+    }
+
     // --- Public API for In-Game Settings UI ---
+
+    public void SetResolutionIndex(int index)
+    {
+        resolutionIndex = Mathf.Clamp(index, 0, SupportedResolutions.Length - 1);
+        PlayerPrefs.SetInt(KeyResolution, resolutionIndex);
+        PlayerPrefs.Save();
+        ApplyResolutionSettings();
+    }
+
+    public void SetWindowMode(WindowMode mode)
+    {
+        windowMode = mode;
+        PlayerPrefs.SetInt(KeyWindowMode, (int)windowMode);
+        PlayerPrefs.Save();
+        ApplyResolutionSettings();
+    }
 
     public void SetVSync(bool enabled)
     {
@@ -159,14 +248,28 @@ public class DisplaySettings : MonoBehaviour
     public void SetFpsPreset(FpsPreset preset)
     {
         fpsPreset = preset;
+        PlayerPrefs.SetInt(KeyFpsLimit, CurrentTargetFps);
+        ApplyDisplaySettings();
+    }
+
+    public void SetFpsValue(int fps)
+    {
+        int clamped = Mathf.Clamp(fps, 30, 240);
+        if (Enum.IsDefined(typeof(FpsPreset), clamped) && clamped != 0)
+            fpsPreset = (FpsPreset)clamped;
+        else
+        {
+            customFpsLimit = clamped;
+            fpsPreset = FpsPreset.Custom;
+        }
+
+        PlayerPrefs.SetInt(KeyFpsLimit, clamped);
         ApplyDisplaySettings();
     }
 
     public void SetCustomFpsLimit(int fps)
     {
-        customFpsLimit = Mathf.Clamp(fps, 24, 240);
-        fpsPreset = FpsPreset.Custom;
-        ApplyDisplaySettings();
+        SetFpsValue(fps);
     }
 
     public void SetShowFpsCounter(bool enabled)
@@ -176,11 +279,10 @@ public class DisplaySettings : MonoBehaviour
         frameCount = 0;
     }
 
-        public void SetInventoryStyle(InventoryStyle style)
+    public void SetInventoryStyle(InventoryStyle style)
     {
         inventoryStyle = style;
         PlayerPrefs.SetInt("InventoryStyle", (int)style);
         PlayerPrefs.Save();
     }
-
 }

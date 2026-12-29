@@ -812,7 +812,7 @@ public class InventoryManager : NetworkBehaviour
         float leftCenterX = gridStartX * 0.44f;
         float leftCenterY = gridStartY + gridHeight * 0.5f;
 
-        float fadeStartX = gridStartX - 80f;
+        float fadeStartX = gridStartX - 180f;
         GUI.DrawTexture(new Rect(fadeStartX, 0, ViewWidth - fadeStartX, ViewHeight), rightFadeTex);
 
         // 2. If picking up an item, handle the CenterReveal -> SlidingToLeft animation
@@ -1652,8 +1652,8 @@ DrawRect(r, bg);
         {
             float t = x / (float)(width - 1);
             // İlk %30'luk kısımda yumuşakça kararır, kalan %70'te tam koyu kalır
-            float fade = Mathf.Clamp01(t / 0.03f);
-            float alpha = Mathf.SmoothStep(0f, 0.90f, fade);
+            float fade = Mathf.Clamp01(t / 0.30f);
+            float alpha = Mathf.SmoothStep(0f, 0.85f, fade);
             tex.SetPixel(x, 0, new Color(0.01f, 0.01f, 0.02f, alpha));
         }
         tex.Apply();

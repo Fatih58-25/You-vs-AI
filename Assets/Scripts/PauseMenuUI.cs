@@ -9,6 +9,7 @@ using UnityEngine.UI;
 public class PauseMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
+    private static PauseMenuUI current;
 
     [SerializeField] private KeyCode toggleKey = KeyCode.Escape;
     [SerializeField] private GameObject panel;
@@ -34,8 +35,13 @@ public class PauseMenuUI : MonoBehaviour
 
     [Header("Display")]
     [SerializeField] private Slider volume;
+    [SerializeField] private Dropdown resolutionDropdown;
+    [SerializeField] private Dropdown windowModeDropdown;
     [SerializeField] private Toggle vsync;
-    [SerializeField] private Slider fpsLimit;
+    [Tooltip("8 buttons in exact order: 30, 60, 90, 120, 144, 165, 200, 240")]
+    [SerializeField] private Button[] fpsButtons = new Button[0];
+    [SerializeField] private Color fpsActiveBg = new Color(0.45f, 0.16f, 0.16f, 1f);
+    [SerializeField] private Color fpsInactiveBg = new Color(0.14f, 0.14f, 0.15f, 0.9f);
     [SerializeField] private Toggle showFps;
     [SerializeField] private Toggle modernInventory;
 
@@ -64,6 +70,7 @@ public class PauseMenuUI : MonoBehaviour
 
     void Start()
     {
+        current = this;
         IsOpen = false;
         panel.SetActive(false);
 
@@ -97,9 +104,16 @@ public class PauseMenuUI : MonoBehaviour
 
         DisplaySettings display = DisplaySettings.Instance;
         Bind(volume, "Volume", 1f, "0%", v => AudioListener.volume = v);
-        Bind(vsync, "VSync", display.EnableVSync, display.SetVSync);
-        Bind(fpsLimit, "FpsLimit", display.CurrentFpsPreset == DisplaySettings.FpsPreset.Custom ? display.CustomFpsLimit : (int)display.CurrentFpsPreset, "0",
-            v => display.SetCustomFpsLimit(Mathf.RoundToInt(v)));
+        SetupResolutionAndMode(display);
+
+        Bind(vsync, "VSync", display.EnableVSync, on =>
+        {
+            display.SetVSync(on);
+            RefreshFpsButtons();
+        });
+
+        SetupFpsButtons(display);
+
         Bind(showFps, "ShowFps", display.ShowFpsCounter, display.SetShowFpsCounter);
         Bind(modernInventory, "ModernInventory", display.CurrentInventoryStyle == DisplaySettings.InventoryStyle.Modern,
             on => display.SetInventoryStyle(on ? DisplaySettings.InventoryStyle.Modern : DisplaySettings.InventoryStyle.Legacy));
@@ -111,6 +125,100 @@ public class PauseMenuUI : MonoBehaviour
         Bind(bobIntensity, "BobIntensity", 1f, "0.00", _ => ApplyControls());
         Bind(strafeTilt, "StrafeTilt", true, _ => ApplyControls());
         Bind(toggleSprint, "ToggleSprint", false, _ => ApplyControls());
+    }
+
+    void OnDestroy()
+    {
+        if (current == this) current = null;
+    }
+
+    public static void OpenSettings()
+    {
+        if (current == null || (GameFlow.Instance != null && GameFlow.Instance.IsBusy)) return;
+        current.SetOpen(true, true);
+    }
+
+    private void SetupResolutionAndMode(DisplaySettings display)
+    {
+        if (resolutionDropdown != null)
+        {
+            resolutionDropdown.ClearOptions();
+            var options = new System.Collections.Generic.List<string>(DisplaySettings.SupportedResolutions.Length);
+            foreach (Vector2Int res in DisplaySettings.SupportedResolutions)
+                options.Add($"{res.x} x {res.y}");
+
+            resolutionDropdown.AddOptions(options);
+            resolutionDropdown.SetValueWithoutNotify(display.CurrentResolutionIndex);
+            resolutionDropdown.onValueChanged.AddListener(display.SetResolutionIndex);
+        }
+
+        if (windowModeDropdown != null)
+        {
+            windowModeDropdown.ClearOptions();
+            windowModeDropdown.AddOptions(new System.Collections.Generic.List<string>
+            {
+                "Fullscreen",
+                "Borderless",
+                "Windowed"
+            });
+            windowModeDropdown.SetValueWithoutNotify((int)display.CurrentWindowMode);
+            windowModeDropdown.onValueChanged.AddListener(i => display.SetWindowMode((DisplaySettings.WindowMode)i));
+        }
+    }
+
+    private void SetupFpsButtons(DisplaySettings display)
+    {
+        if (fpsButtons == null) return;
+
+        int count = Mathf.Min(fpsButtons.Length, DisplaySettings.FpsOptions.Length);
+        for (int i = 0; i < count; i++)
+        {
+            if (fpsButtons[i] == null) continue;
+            int targetFps = DisplaySettings.FpsOptions[i];
+
+            Text label = fpsButtons[i].GetComponentInChildren<Text>();
+            if (label != null) label.text = targetFps.ToString();
+
+            fpsButtons[i].onClick.AddListener(() =>
+            {
+                display.SetFpsValue(targetFps);
+                RefreshFpsButtons();
+            });
+        }
+
+        RefreshFpsButtons();
+    }
+
+    private void RefreshFpsButtons()
+    {
+        DisplaySettings display = DisplaySettings.Instance;
+        if (display == null || fpsButtons == null) return;
+
+        bool vsyncOn = display.EnableVSync;
+        int currentFps = display.CurrentTargetFps;
+        int count = Mathf.Min(fpsButtons.Length, DisplaySettings.FpsOptions.Length);
+
+        for (int i = 0; i < count; i++)
+        {
+            Button btn = fpsButtons[i];
+            if (btn == null) continue;
+
+            bool active = !vsyncOn && DisplaySettings.FpsOptions[i] == currentFps;
+            btn.interactable = !vsyncOn;
+
+            if (btn.image != null)
+            {
+                Color bg = active ? fpsActiveBg : fpsInactiveBg;
+                bg.a = vsyncOn ? 0.35f : bg.a;
+                btn.image.color = bg;
+            }
+
+            Text label = btn.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                label.color = active ? TabOn : TabOff;
+            }
+        }
     }
 
     void Update()
@@ -142,12 +250,12 @@ public class PauseMenuUI : MonoBehaviour
         inventoryWasOpen = InventoryManager.LocalInstance != null && InventoryManager.LocalInstance.IsOpen;
     }
 
-    private void SetOpen(bool open)
+    private void SetOpen(bool open, bool openSettings = false)
     {
         IsOpen = open;
         waitingFor = -1;
         panel.SetActive(open);
-        if (open) ShowPage(false);
+        if (open) ShowPage(openSettings);
         else PlayerPrefs.Save();
 
         if (FPSController.LocalInstance != null) FPSController.LocalInstance.SetMenuOpen(open);
@@ -161,6 +269,7 @@ public class PauseMenuUI : MonoBehaviour
         if (settings)
         {
             ShowTab(0);
+            RefreshFpsButtons();
             return;
         }
 

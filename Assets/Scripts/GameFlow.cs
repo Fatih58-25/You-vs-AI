@@ -88,15 +88,22 @@ public class GameFlow : MonoBehaviour
         RelayManager relay = RelayManager.Instance;
         if (!lan && !await relay.PrepareAsync()) { Cancel(relay.StatusMessage); return; }
 
-        await LoadScene(GameScene);
-        if (lan) relay.StartLanHost();
+                await LoadScene(GameScene);
+        if (lan)
+        {
+            relay.StartLanHost();
+            LanDiscovery.Instance?.StartBroadcasting(PlayerName);
+        }
         else await relay.CreateRelayAsync();
         await FinishJoining();
+
     }
 
     public async void JoinRoom(string code)
     {
         if (!Begin("looking for the room...")) return;
+                LanDiscovery.StopListeningIfExists();
+
 
         RelayManager relay = RelayManager.Instance;
         code = code.Trim();
@@ -118,6 +125,8 @@ public class GameFlow : MonoBehaviour
     public async void LeaveToMenu(string message)
     {
         if (isLeaving) return;
+                LanDiscovery.StopAllIfExists();
+
         isLeaving = true;
         IsBusy = true;
         loadingVisible = true;
