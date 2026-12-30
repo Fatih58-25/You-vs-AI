@@ -1,11 +1,13 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Who is in the lobby, which character everyone picked and who is ready. Also the chat.
+/// Who is in the lobby, which character everyone picked and who is ready. Also the chat and room commands.
 /// The server decides, lives on the MatchManager object.
 /// </summary>
 public class LobbyManager : NetworkBehaviour
@@ -48,8 +50,14 @@ public class LobbyManager : NetworkBehaviour
 
     public event Action Changed;
     public event Action<ulong, string> ChatReceived;
+    public event Action<string> SystemMessageReceived;
 
     private NetworkList<Player> players;
+
+    // Server only
+    private readonly HashSet<ulong> admins = new HashSet<ulong>();
+    private readonly HashSet<ulong> autoBotIds = new HashSet<ulong>();
+    private ulong nextBotId = GameRules.FirstBotId;
 
     void Awake()
     {
@@ -130,9 +138,7 @@ public class LobbyManager : NetworkBehaviour
 
         playerName = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
         if (playerName.Length > 14) playerName = playerName.Substring(0, 14);
-        // Two players with the same name: Lena, Lena 2
-        string unique = playerName;
-        for (int n = 2; NameTaken(unique); n++) unique = $"{playerName} {n}";
+        string unique = UniqueName(playerName);
 
         players.Add(new Player { clientId = id, name = unique, character = -1, ready = false });
         CheckStart();
@@ -166,8 +172,16 @@ public class LobbyManager : NetworkBehaviour
     [ServerRpc(RequireOwnership = false)]
     private void ChatServerRpc(string message, float typingSeconds, ServerRpcParams rpc = default)
     {
-        if (message.Length > 120) return;
+        message = message.Trim();
+        if (message.Length == 0 || message.Length > 120) return;
         ulong id = rpc.Receive.SenderClientId;
+
+        if (message.StartsWith("/"))
+        {
+            HandleCommand(id, message);
+            return;
+        }
+
         GameRules rules = GameRules.Instance;
         if (rules != null && rules.CurrentPhase >= GameRules.Phase.Hunt && rules.TryGet(id, out _))
         {
@@ -182,34 +196,415 @@ public class LobbyManager : NetworkBehaviour
     [ClientRpc]
     private void ChatClientRpc(ulong clientId, string message) => ChatReceived?.Invoke(clientId, message);
 
+    [ClientRpc]
+    private void SystemChatClientRpc(string message, ClientRpcParams rpc = default) => SystemMessageReceived?.Invoke(message);
+
+    [ClientRpc]
+    private void KickedClientRpc(string reason, ClientRpcParams rpc = default)
+    {
+        if (GameFlow.Instance != null) GameFlow.Instance.LeaveToMenu(reason);
+    }
+
     /// <summary>Server only: the AI writes in the name of a player.</summary>
     public void ChatAs(ulong id, string message)
     {
         if (IsServer) ChatClientRpc(id, message);
     }
 
-    // --- Test players (server) ---
+    // --- Chat commands (server) ---
+
+    private void BroadcastSystem(string message) => SystemChatClientRpc(message);
+
+    private void TellSystem(ulong targetId, string message)
+    {
+        SystemChatClientRpc(message, new ClientRpcParams
+        {
+            Send = new ClientRpcSendParams { TargetClientIds = new[] { targetId } }
+        });
+    }
+
+    private void HandleCommand(ulong senderId, string raw)
+    {
+        bool isHost = senderId == NetworkManager.ServerClientId;
+        bool isAdmin = isHost || admins.Contains(senderId);
+
+        string[] split = raw.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+        string cmd = split[0].ToLowerInvariant();
+        string arg = split.Length > 1 ? split[1].Trim() : string.Empty;
+
+        switch (cmd)
+        {
+            case "/help":
+                if (isHost)
+                    TellSystem(senderId, "Commands: /add bot [n], /clearbots, /kick <name>, /admin <name>, /unadmin <name>, /admins, /list, /start, /cancel, /lobby");
+                else if (isAdmin)
+                    TellSystem(senderId, "Commands: /add bot [n], /clearbots, /kick <name>, /admins, /list, /start, /cancel, /lobby");
+                else
+                    TellSystem(senderId, "Commands: /help, /list, /admins");
+                return;
+
+            case "/list":
+            case "/players":
+                var entries = new List<string>();
+                for (int i = 0; i < players.Count; i++)
+                {
+                    Player p = players[i];
+                    string tag = p.clientId == NetworkManager.ServerClientId ? " [HOST]"
+                        : admins.Contains(p.clientId) ? " [ADMIN]"
+                        : p.clientId >= GameRules.FirstBotId ? " [BOT]"
+                        : string.Empty;
+                    entries.Add($"{p.name}{tag}");
+                }
+                TellSystem(senderId, $"Players ({players.Count}/{MaxRoomPlayers()}): {string.Join(", ", entries)}");
+                return;
+
+            case "/admins":
+                var adminNames = new List<string>();
+                for (int i = 0; i < players.Count; i++)
+                {
+                    Player p = players[i];
+                    if (p.clientId == NetworkManager.ServerClientId) adminNames.Add($"{p.name} [HOST]");
+                    else if (admins.Contains(p.clientId)) adminNames.Add(p.name.ToString());
+                }
+                TellSystem(senderId, adminNames.Count > 0 ? $"Admins: {string.Join(", ", adminNames)}" : "No admins.");
+                return;
+
+            case "/add":
+            case "/addbot":
+                if (!isAdmin) { TellSystem(senderId, "No permission."); return; }
+                if (!InLobby) { TellSystem(senderId, "Bots can only be added in the lobby."); return; }
+                HandleAddBot(senderId, cmd == "/addbot" ? $"bot {arg}" : arg);
+                return;
+
+            case "/clearbots":
+                if (!isAdmin) { TellSystem(senderId, "No permission."); return; }
+                if (!InLobby) { TellSystem(senderId, "Bots can only be cleared in the lobby."); return; }
+                int removed = RemoveAllBotsInternal();
+                if (removed == 0) TellSystem(senderId, "No bots in the lobby.");
+                else
+                {
+                    BroadcastSystem($"Removed {removed} bot(s).");
+                    CheckStart();
+                }
+                return;
+
+            case "/kick":
+                if (!isAdmin) { TellSystem(senderId, "No permission."); return; }
+                HandleKick(senderId, isHost, arg);
+                return;
+
+            case "/admin":
+                if (!isHost) { TellSystem(senderId, "Only the host can grant admin."); return; }
+                HandleSetAdmin(senderId, arg, true);
+                return;
+
+            case "/unadmin":
+                if (!isHost) { TellSystem(senderId, "Only the host can remove admin."); return; }
+                HandleSetAdmin(senderId, arg, false);
+                return;
+
+            case "/start":
+                if (!isAdmin) { TellSystem(senderId, "No permission."); return; }
+                if (MatchManager.Instance == null || MatchManager.Instance.CurrentState != MatchManager.MatchState.Lobby)
+                {
+                    TellSystem(senderId, "Can only start from the lobby.");
+                    return;
+                }
+                for (int i = 0; i < players.Count; i++)
+                {
+                    if (players[i].character < 0)
+                    {
+                        TellSystem(senderId, "Everyone must choose a character first.");
+                        return;
+                    }
+                }
+                int needed = MatchManager.Instance.MinPlayersRequired;
+                if (players.Count < needed)
+                {
+                    TellSystem(senderId, $"Need at least {needed} players (use /add bot).");
+                    return;
+                }
+                MatchManager.Instance.StartMatchCountdown();
+                BroadcastSystem("Countdown started.");
+                return;
+
+            case "/cancel":
+                if (!isAdmin) { TellSystem(senderId, "No permission."); return; }
+                if (MatchManager.Instance == null || MatchManager.Instance.CurrentState != MatchManager.MatchState.Countdown)
+                {
+                    TellSystem(senderId, "No countdown running.");
+                    return;
+                }
+                MatchManager.Instance.CancelCountdown();
+                BroadcastSystem("Countdown cancelled.");
+                return;
+
+            case "/lobby":
+                if (!isAdmin) { TellSystem(senderId, "No permission."); return; }
+                if (MatchManager.Instance == null || MatchManager.Instance.CurrentState != MatchManager.MatchState.Playing)
+                {
+                    TellSystem(senderId, "Already in the lobby.");
+                    return;
+                }
+                BroadcastSystem("Returning everyone to the lobby...");
+                MatchManager.Instance.ReturnAllToLobby();
+                return;
+
+            default:
+                TellSystem(senderId, $"Unknown command '{cmd}'. Type /help.");
+                return;
+        }
+    }
+
+    private void HandleAddBot(ulong senderId, string arg)
+    {
+        string[] parts = arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || !parts[0].Equals("bot", StringComparison.OrdinalIgnoreCase))
+        {
+            TellSystem(senderId, "Usage: /add bot [count]");
+            return;
+        }
+
+        int count = 1;
+        if (parts.Length >= 2 && (!int.TryParse(parts[1], out count) || count < 1))
+        {
+            TellSystem(senderId, "Usage: /add bot [number >= 1]");
+            return;
+        }
+
+        var addedNames = new List<string>();
+        for (int i = 0; i < count; i++)
+        {
+            if (!TryAddBot(false, out _, out string botName)) break;
+            addedNames.Add(botName);
+        }
+
+        if (addedNames.Count == 0)
+        {
+            TellSystem(senderId, $"Cannot add more bots (room full: {players.Count}/{MaxRoomPlayers()}).");
+            return;
+        }
+
+        string suffix = addedNames.Count < count ? $" (room full: {players.Count}/{MaxRoomPlayers()})" : string.Empty;
+        BroadcastSystem($"Added {addedNames.Count} bot(s): {string.Join(", ", addedNames)}{suffix}.");
+        CheckStart();
+    }
+
+    private void HandleKick(ulong senderId, bool isHost, string targetName)
+    {
+        if (string.IsNullOrEmpty(targetName))
+        {
+            TellSystem(senderId, "Usage: /kick <name>");
+            return;
+        }
+        if (!TryFindPlayer(targetName, out Player target, out string error))
+        {
+            TellSystem(senderId, error);
+            return;
+        }
+        if (target.clientId == NetworkManager.ServerClientId)
+        {
+            TellSystem(senderId, "The host cannot be kicked.");
+            return;
+        }
+        if (target.clientId == senderId)
+        {
+            TellSystem(senderId, "You cannot kick yourself.");
+            return;
+        }
+        if (!isHost && admins.Contains(target.clientId))
+        {
+            TellSystem(senderId, "Only the host can kick an admin.");
+            return;
+        }
+
+        if (target.clientId >= GameRules.FirstBotId)
+        {
+            if (!InLobby && GameRules.Instance != null)
+                GameRules.Instance.HandleBotKicked(target.clientId);
+
+            int idx = IndexOf(target.clientId);
+            if (idx >= 0) players.RemoveAt(idx);
+            autoBotIds.Remove(target.clientId);
+            BroadcastSystem($"{target.name} (bot) was kicked.");
+            CheckStart();
+        }
+        else
+        {
+            admins.Remove(target.clientId);
+            BroadcastSystem($"{target.name} was kicked.");
+            StartCoroutine(KickClientDelayed(target.clientId, "You were kicked from the room."));
+        }
+    }
+
+    private void HandleSetAdmin(ulong senderId, string targetName, bool grant)
+    {
+        if (string.IsNullOrEmpty(targetName))
+        {
+            TellSystem(senderId, grant ? "Usage: /admin <name>" : "Usage: /unadmin <name>");
+            return;
+        }
+        if (!TryFindPlayer(targetName, out Player target, out string error))
+        {
+            TellSystem(senderId, error);
+            return;
+        }
+        if (target.clientId >= GameRules.FirstBotId)
+        {
+            TellSystem(senderId, "Bots cannot be admins.");
+            return;
+        }
+        if (target.clientId == NetworkManager.ServerClientId)
+        {
+            TellSystem(senderId, "The host already has all permissions.");
+            return;
+        }
+
+        if (grant)
+        {
+            if (!admins.Add(target.clientId)) TellSystem(senderId, $"{target.name} is already an admin.");
+            else BroadcastSystem($"{target.name} is now an admin.");
+        }
+        else
+        {
+            if (!admins.Remove(target.clientId)) TellSystem(senderId, $"{target.name} is not an admin.");
+            else BroadcastSystem($"{target.name} is no longer an admin.");
+        }
+    }
+
+    private bool TryFindPlayer(string query, out Player found, out string error)
+    {
+        found = default;
+        error = string.Empty;
+
+        // Exact case-insensitive match first
+        for (int i = 0; i < players.Count; i++)
+        {
+            if (string.Equals(players[i].name.ToString(), query, StringComparison.OrdinalIgnoreCase))
+            {
+                found = players[i];
+                return true;
+            }
+        }
+
+        // Prefix match only when unambiguous
+        int matchIndex = -1;
+        for (int i = 0; i < players.Count; i++)
+        {
+            if (!players[i].name.ToString().StartsWith(query, StringComparison.OrdinalIgnoreCase)) continue;
+            if (matchIndex >= 0)
+            {
+                error = $"Multiple players match '{query}'. Type the full name.";
+                return false;
+            }
+            matchIndex = i;
+        }
+
+        if (matchIndex >= 0)
+        {
+            found = players[matchIndex];
+            return true;
+        }
+
+        error = $"Player '{query}' not found.";
+        return false;
+    }
+
+    private IEnumerator KickClientDelayed(ulong clientId, string reason)
+    {
+        KickedClientRpc(reason, new ClientRpcParams
+        {
+            Send = new ClientRpcSendParams { TargetClientIds = new[] { clientId } }
+        });
+        yield return new WaitForSecondsRealtime(0.15f);
+        if (NetworkManager != null && NetworkManager.IsServer && NetworkManager.ConnectedClients.ContainsKey(clientId))
+            NetworkManager.DisconnectClient(clientId, reason);
+    }
+
+    // --- Bots (server) ---
 
     private static readonly string[] BotNames = { "Jan", "Viktoria", "Fatih", "Mila", "Tom", "Nora", "Ben", "Ida" };
 
-    public void AddBot(ulong id)
+    public bool TryAddBot(bool isAutoFill, out ulong botId, out string botName)
     {
-        int character = 0;
-        while (TryGetOwner(character, out _)) character++;
-        string name = BotNames[(int)(id % (ulong)BotNames.Length)];
-        players.Add(new Player { clientId = id, name = NameTaken(name) ? name + " 2" : name, character = character, ready = true });
+        botId = 0;
+        botName = string.Empty;
+        if (!IsServer || players.Count >= MaxRoomPlayers()) return false;
+
+        int character = FirstFreeCharacter();
+        if (character < 0) return false;
+
+        while (IndexOf(nextBotId) >= 0) nextBotId++;
+        botId = nextBotId++;
+
+        string baseName = BotNames[(int)(botId % (ulong)BotNames.Length)];
+        botName = UniqueName(baseName);
+
+        if (isAutoFill) autoBotIds.Add(botId);
+        players.Add(new Player { clientId = botId, name = botName, character = character, ready = true });
+        return true;
     }
 
-    public void RemoveBots()
+    public void AddBot(ulong id)
     {
-        for (int i = players.Count - 1; i >= 0; i--) if (players[i].clientId >= GameRules.FirstBotId) players.RemoveAt(i);
+        if (!IsServer || players.Count >= MaxRoomPlayers()) return;
+        int character = FirstFreeCharacter();
+        if (character < 0) return;
+
+        string baseName = BotNames[(int)(id % (ulong)BotNames.Length)];
+        autoBotIds.Add(id);
+        players.Add(new Player { clientId = id, name = UniqueName(baseName), character = character, ready = true });
+    }
+
+    public void RemoveBots() => RemoveAllBotsInternal();
+
+    public void RemoveAutoBots()
+    {
+        if (!IsServer) return;
+        for (int i = players.Count - 1; i >= 0; i--)
+        {
+            ulong id = players[i].clientId;
+            if (id >= GameRules.FirstBotId && autoBotIds.Contains(id)) players.RemoveAt(i);
+        }
+        autoBotIds.Clear();
+    }
+
+    private int RemoveAllBotsInternal()
+    {
+        if (!IsServer) return 0;
+        int count = 0;
+        for (int i = players.Count - 1; i >= 0; i--)
+        {
+            if (players[i].clientId < GameRules.FirstBotId) continue;
+            players.RemoveAt(i);
+            count++;
+        }
+        autoBotIds.Clear();
+        return count;
+    }
+
+    private int FirstFreeCharacter()
+    {
+        for (int c = 0; c < characters.Length; c++)
+            if (!TryGetOwner(c, out _)) return c;
+        return -1;
+    }
+
+    private int MaxRoomPlayers()
+    {
+        int cap = maxPlayers;
+        if (characters != null && characters.Length > 0) cap = Mathf.Min(cap, characters.Length);
+        if (MatchManager.Instance != null && MatchManager.Instance.ChamberSpawns != null && MatchManager.Instance.ChamberSpawns.Length > 0)
+            cap = Mathf.Min(cap, MatchManager.Instance.ChamberSpawns.Length);
+        return cap;
     }
 
     // --- Server ---
 
     private static bool InLobby =>
-        MatchManager.Instance.CurrentState == MatchManager.MatchState.Lobby ||
-        MatchManager.Instance.CurrentState == MatchManager.MatchState.Countdown;
+        MatchManager.Instance != null &&
+        (MatchManager.Instance.CurrentState == MatchManager.MatchState.Lobby ||
+         MatchManager.Instance.CurrentState == MatchManager.MatchState.Countdown);
 
     private int IndexOf(ulong clientId)
     {
@@ -225,14 +620,22 @@ public class LobbyManager : NetworkBehaviour
         return false;
     }
 
+    private string UniqueName(string baseName)
+    {
+        string unique = baseName;
+        for (int n = 2; NameTaken(unique); n++) unique = $"{baseName} {n}";
+        return unique;
+    }
+
     private void OnClientLeft(ulong clientId)
     {
+        admins.Remove(clientId);
         int i = IndexOf(clientId);
         if (i >= 0) players.RemoveAt(i);
         CheckStart();
     }
 
-    /// <summary>Everyone ready starts the countdown, anyone taking it back stops it.</summary>
+    /// <summary>Everyone ready and enough players starts the countdown, otherwise stops it.</summary>
     private void CheckStart()
     {
         if (!IsServer || !InLobby) return;
@@ -240,17 +643,19 @@ public class LobbyManager : NetworkBehaviour
         bool allReady = players.Count > 0;
         for (int i = 0; i < players.Count; i++) allReady &= players[i].ready;
 
-        if (allReady) MatchManager.Instance.StartMatchCountdown();
+        int needed = MatchManager.Instance != null ? MatchManager.Instance.MinPlayersRequired : 1;
+        if (allReady && players.Count >= needed) MatchManager.Instance.StartMatchCountdown();
         else MatchManager.Instance.CancelCountdown();
     }
 
-    /// <summary>Server only: after a match everyone keeps the character but has to press ready again.</summary>
+    /// <summary>Server only: after a match real players have to press ready again; manual lobby bots stay ready.</summary>
     public void ClearReady()
     {
         if (!IsServer) return;
         for (int i = 0; i < players.Count; i++)
         {
             Player player = players[i];
+            if (player.clientId >= GameRules.FirstBotId) continue;
             player.ready = false;
             players[i] = player;
         }

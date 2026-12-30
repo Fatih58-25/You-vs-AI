@@ -116,14 +116,6 @@ public class PlayerCharacter : NetworkBehaviour
     private Vector3 lampScale;
     private float lampPitch;
 
-        [SerializeField] private float fpsBlendStartPitch = 30f;
-    [SerializeField] private float fpsBlendEndPitch = 50f;
-    private Transform fpsFlashlightModel;
-    private Vector3 fpsLampLocalPos, fpsLampLocalScale;
-    private Quaternion fpsLampLocalRot;
-    private bool hasFpsLampPose;
-
-
     public override void OnNetworkSpawn()
     {
         bot = GetComponent<Bot>();
@@ -141,15 +133,6 @@ public class PlayerCharacter : NetworkBehaviour
         feet = AddSource(footstepDistance);
         lampScale = flashlightModel.localScale * flashlightInHandScale;
         lamp = MeasureLamp();
-                fpsFlashlightModel = flashlight != null ? flashlight.FpsModel : null;
-        if (fpsFlashlightModel != null)
-        {
-            fpsLampLocalPos = fpsFlashlightModel.localPosition;
-            fpsLampLocalRot = fpsFlashlightModel.localRotation;
-            fpsLampLocalScale = fpsFlashlightModel.localScale;
-            hasFpsLampPose = true;
-        }
-
         lastPosition = transform.position;
     }
 
@@ -368,7 +351,8 @@ public class PlayerCharacter : NetworkBehaviour
         bool hide = seated || spirit || (Floating && !IsMine && showing <= 0f);
         if (hide == bodyHidden) return;
         bodyHidden = hide;
-        foreach (Renderer r in renderers) if (r != null) r.enabled = !hide;
+        bool show = !hide && (!IsMine || isThirdPersonView);
+        foreach (Renderer r in renderers) if (r != null) r.enabled = show;
     }
 
     /// <summary>The real body of everyone the AI has caught sits on the chair in front of the screens, also when the gas was too much.</summary>
@@ -423,6 +407,11 @@ public class PlayerCharacter : NetworkBehaviour
     public void ShowHead(bool on)
     {
         if (head != null) head.localScale = on ? Vector3.one : Vector3.one * 0.001f;
+        if (IsMine && !isThirdPersonView && !bodyHidden)
+        {
+            foreach (Renderer r in renderers)
+                if (r != null) r.enabled = on;
+        }
     }
 
     // --- Footsteps ---
@@ -627,9 +616,8 @@ public class PlayerCharacter : NetworkBehaviour
         }
 
         // The right arm holds the flashlight (taken from "Texting And Walking"), whatever the legs do
-                       bool useFpsLamp = IsMine && !isThirdPersonView && flashlight != null && flashlight.HasFpsViewModel;
-        float downBlend = useFpsLamp ? Mathf.InverseLerp(fpsBlendStartPitch, fpsBlendEndPitch, controller.Pitch) : 1f;
-        float holding = hasFlashlight && dance < 0 && !IsDead ? downBlend : 0f;
+        bool useFpsLamp = IsMine && !isThirdPersonView && flashlight != null && flashlight.HasFpsViewModel;
+        float holding = hasFlashlight && dance < 0 && !IsDead && !useFpsLamp ? 1f : 0f;
         animator.SetLayerWeight(FlashlightLayer, Mathf.MoveTowards(animator.GetLayerWeight(FlashlightLayer), holding, Time.deltaTime * 5f));
     }
 
@@ -646,9 +634,15 @@ public class PlayerCharacter : NetworkBehaviour
         if (flashlight != null)
             flashlight.SetViewState(!behind, Floating || seated || IsDead || IsLocked);
 
-        // At the eyes the own head would be in the way
+        // At the eyes the own head would be in the way, and in FPS viewmodel mode the own body is hidden
+        bool showBody = behind && !bodyHidden;
         head.localScale = behind ? Vector3.one : Vector3.one * 0.001f;
-        foreach (Renderer r in renderers) r.shadowCastingMode = behind ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        foreach (Renderer r in renderers)
+        {
+            if (r == null) continue;
+            r.enabled = showBody;
+            r.shadowCastingMode = ShadowCastingMode.On;
+        }
         if (behind) LookFromBehind();
         else LookFromEyes();
     }
@@ -709,19 +703,12 @@ public class PlayerCharacter : NetworkBehaviour
 
     /// <summary>The flashlight lies across the palm of the right hand, the fingers close around it.
     /// The light comes out of its front and shines where the player looks.</summary>
-        private void HoldFlashlight()
+    private void HoldFlashlight()
     {
         if (!flashlightModel.gameObject.activeSelf) return;
+        if (IsMine && !isThirdPersonView && flashlight != null && flashlight.HasFpsViewModel) return;
 
-        bool useFpsLamp = IsMine && !isThirdPersonView && flashlight != null && flashlight.HasFpsViewModel && hasFpsLampPose;
         float grip = animator.GetLayerWeight(FlashlightLayer);
-
-        if (useFpsLamp && grip <= 0.001f)
-        {
-            fpsFlashlightModel.SetLocalPositionAndRotation(fpsLampLocalPos, fpsLampLocalRot);
-            fpsFlashlightModel.localScale = fpsLampLocalScale;
-            return;
-        }
 
         // From the little finger to the index finger, that is where the flashlight points
         Vector3 across = (fingers[0].position - fingers[9].position).normalized;
@@ -752,28 +739,11 @@ public class PlayerCharacter : NetworkBehaviour
         float radius = Mathf.Min(lamp.extents.x, lamp.extents.z) * lampScale.x;
         float half = lamp.extents.y * lampScale.y;
         Vector3 middle = hand.position + along * (knuckles * 0.92f) + palm * (radius * 0.8f + 0.012f) + across * (half * 0.3f);
-        Vector3 handLampPos = middle - rotation * Vector3.Scale(lamp.center, lampScale);
-
         flashlightModel.localScale = lampScale;
-        flashlightModel.SetPositionAndRotation(handLampPos, rotation);
-
-        if (useFpsLamp && fpsFlashlightModel != null && fpsFlashlightModel.gameObject.activeSelf)
-        {
-            float t = Mathf.SmoothStep(0f, 1f, grip);
-            Vector3 camLampPos = view.transform.TransformPoint(fpsLampLocalPos);
-            Quaternion camLampRot = view.transform.rotation * fpsLampLocalRot;
-            fpsFlashlightModel.SetPositionAndRotation(
-                Vector3.Lerp(camLampPos, handLampPos, t),
-                Quaternion.Slerp(camLampRot, rotation, t)
-            );
-            fpsFlashlightModel.localScale = Vector3.Lerp(fpsLampLocalScale, lampScale, t);
-            return;
-        }
-
+        flashlightModel.SetPositionAndRotation(middle - rotation * Vector3.Scale(lamp.center, lampScale), rotation);
         // Aim at what is in the middle of the view, a few metres away
         Vector3 front = middle + across * (half + 0.02f);
         Vector3 target = transform.TransformPoint(new Vector3(0f, eyeHeight, 0f)) + transform.rotation * Quaternion.Euler(lampPitch, 0f, 0f) * Vector3.forward * 6f;
         flashlightLight.SetPositionAndRotation(front, Quaternion.LookRotation(target - front));
     }
-
 }

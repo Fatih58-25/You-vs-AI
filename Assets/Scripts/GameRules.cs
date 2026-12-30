@@ -232,22 +232,39 @@ public class GameRules : NetworkBehaviour
 
     // --- Start and end (server) ---
 
-    /// <summary>Gives everyone a chamber. Returns the ids of all players of this match.</summary>
+        /// <summary>Gives everyone a chamber. Returns the ids of all players of this match.</summary>
     public List<ulong> Setup(Transform[] chamberSpawns)
     {
-        Clear();
-        var ids = new List<ulong>(NetworkManager.ConnectedClientsIds);
-        if (Developing)
-            for (ulong id = FirstBotId; ids.Count < minPlayers; id++)
+        // Lobide elle eklenen botları Clear öncesi sakla
+        var lobbyBotIds = new List<ulong>();
+        if (LobbyManager.Instance != null)
+        {
+            for (int i = 0; i < LobbyManager.Instance.Count; i++)
             {
-                LobbyManager.Instance.AddBot(id);
+                ulong id = LobbyManager.Instance.Get(i).clientId;
+                if (IsBot(id)) lobbyBotIds.Add(id);
+            }
+        }
+
+        ClearInternal(true);
+        var ids = new List<ulong>(NetworkManager.ConnectedClientsIds);
+        foreach (ulong botId in lobbyBotIds)
+            if (!ids.Contains(botId) && ids.Count < chamberSpawns.Length) ids.Add(botId);
+
+        if (Developing)
+        {
+            while (ids.Count < Mathf.Min(minPlayers, chamberSpawns.Length))
+            {
+                if (!LobbyManager.Instance.TryAddBot(true, out ulong id, out _)) break;
                 ids.Add(id);
             }
+        }
 
         var chambers = new List<int>();
         for (int i = 0; i < chamberSpawns.Length; i++) chambers.Add(i);
         foreach (ulong id in ids)
         {
+            if (chambers.Count == 0) break;
             int k = Random.Range(0, chambers.Count);
             seats.Add(new Seat { id = id, chamber = chambers[k], role = Role.Active, alive = true, taskTarget = Nobody, stamp = -1 });
             habits[id] = new Mimic();
@@ -267,7 +284,9 @@ public class GameRules : NetworkBehaviour
     }
 
     /// <summary>Back to the lobby: nothing of the match is left.</summary>
-    public void Clear()
+    public void Clear() => ClearInternal(false);
+
+    private void ClearInternal(bool keepLobbyBots)
     {
         StopAllCoroutines();
         foreach (Bot bot in bots.Values) if (bot != null && bot.IsSpawned) bot.NetworkObject.Despawn(true);
@@ -292,8 +311,34 @@ public class GameRules : NetworkBehaviour
         exitOpen.Value = false;
         exitOpensAt.Value = 0f;
         hackedId.Value = ulong.MaxValue;
-        LobbyManager.Instance.RemoveBots();
+        if (!keepLobbyBots && LobbyManager.Instance != null) LobbyManager.Instance.RemoveAutoBots();
     }
+
+    /// <summary>Server only: despawns a bot kicked during a match.</summary>
+    public void HandleBotKicked(ulong id)
+    {
+        if (!IsServer || !IsBot(id)) return;
+        if (bots.TryGetValue(id, out Bot bot))
+        {
+            if (bot != null && bot.IsSpawned) bot.NetworkObject.Despawn(true);
+            bots.Remove(id);
+        }
+
+        int i = IndexOf(id);
+        if (i < 0) return;
+        Seat seat = seats[i];
+        seat.alive = false;
+        seat.stamp = -1;
+        seat.task = Trick.None;
+        seats[i] = seat;
+        if (phase.Value != Phase.None)
+        {
+            CheckAiWins();
+            CheckStamps();
+            MatchManager.Instance.CheckPowerCut();
+        }
+    }
+
 
     private Bot SpawnBot(ulong id, Vector3 position, Quaternion rotation, bool impostor)
     {

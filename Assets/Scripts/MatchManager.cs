@@ -245,21 +245,28 @@ public class MatchManager : NetworkBehaviour
 
     // --- Public API (Can be called from UI Button or Physical Lobby Terminal) ---
 
+        public int MinPlayersRequired => GameRules.Developing
+        ? settings.minPlayersToStart
+        : (GameRules.Instance != null ? GameRules.Instance.minPlayers : settings.minPlayersToStart);
+
     public void StartMatchCountdown()
     {
         if (!IsServer) return;
         if (currentState.Value != MatchState.Lobby) return;
 
-        int connectedCount = NetworkManager.Singleton.ConnectedClientsIds.Count;
-        if (connectedCount < (GameRules.Developing ? settings.minPlayersToStart : GameRules.Instance.minPlayers))
+        int playerCount = LobbyManager.Instance != null
+            ? LobbyManager.Instance.Count
+            : NetworkManager.Singleton.ConnectedClientsIds.Count;
+        if (playerCount < MinPlayersRequired)
         {
-            Debug.LogWarning($"[MatchManager] Not enough players to start. Need more than {connectedCount}.");
+            Debug.LogWarning($"[MatchManager] Not enough players to start. Need at least {MinPlayersRequired}, have {playerCount}.");
             return;
         }
 
         currentState.Value = MatchState.Countdown;
         countdownTimer.Value = settings.countdownDuration;
     }
+
 
     public void CancelCountdown()
     {

@@ -130,6 +130,7 @@ public class LobbyUI : MonoBehaviour
         if (lobby == null) return;
         lobby.Changed -= Refresh;
         lobby.ChatReceived -= AddChatLine;
+        lobby.SystemMessageReceived -= AddSystemLine;
     }
 
     void Update()
@@ -140,6 +141,7 @@ public class LobbyUI : MonoBehaviour
             lobby = LobbyManager.Instance;
             lobby.Changed += Refresh;
             lobby.ChatReceived += AddChatLine;
+            lobby.SystemMessageReceived += AddSystemLine;
         }
 
         bool show = lobby.IsSpawned && FPSController.LocalInstance != null && MatchManager.Instance != null;
@@ -364,13 +366,16 @@ public class LobbyUI : MonoBehaviour
     }
 
     private void SendChat()
-    {
+{
+    string text = chatInput.text;
+    if (!string.IsNullOrWhiteSpace(text) && !text.TrimStart().StartsWith("/"))
         RulesUI.Learned(1);
-        lobby.SendChat(chatInput.text, Time.unscaledTime - typingSince);
-        typingSince = Time.unscaledTime;
-        chatInput.text = "";
-        chatInput.ActivateInputField();
-    }
+    lobby.SendChat(text, Time.unscaledTime - typingSince);
+    typingSince = Time.unscaledTime;
+    chatInput.text = "";
+    chatInput.ActivateInputField();
+}
+
 
     private void AddChatLine(ulong clientId, string message)
     {
@@ -389,6 +394,31 @@ public class LobbyUI : MonoBehaviour
         chatVisibleUntil = Time.unscaledTime + ChatStaysSeconds;
         StartCoroutine(ScrollToEnd());
     }
+
+    private void AddSystemLine(string message)
+{
+    RectTransform line = Instantiate(chatLine, chatLine.parent);
+    Text[] texts = line.GetComponentsInChildren<Text>(true);
+
+    // İsim kutusunu kapat, mesajı sol hizadan başlat ve etiketi Rich Text ile içine yaz
+    string hex = ColorUtility.ToHtmlStringRGB(choosingColor);
+    texts[0].gameObject.SetActive(false);
+    texts[1].supportRichText = true;
+    texts[1].text = $"<color=#{hex}>[system]</color> {message}";
+
+    RectTransform msgRect = texts[1].rectTransform;
+    RectTransform nameRect = texts[0].rectTransform;
+    msgRect.offsetMin = new Vector2(nameRect.offsetMin.x, msgRect.offsetMin.y);
+
+    line.gameObject.SetActive(true);
+
+    chatLines.Enqueue(line.gameObject);
+    if (chatLines.Count > MaxChatLines) Destroy(chatLines.Dequeue());
+
+    chatVisibleUntil = Time.unscaledTime + ChatStaysSeconds;
+    StartCoroutine(ScrollToEnd());
+}
+
 
     private Color NameColor(ulong clientId)
     {
