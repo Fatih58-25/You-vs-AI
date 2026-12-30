@@ -169,6 +169,9 @@ public static partial class CharaktereEinbauen
         return schirme.ToArray();
     }
 
+    /// <summary>Darf wav, mp3 oder ogg sein.</summary>
+    private static AudioClip Schritt(string name) => new[] { "wav", "mp3", "ogg" }.Select(e => Lade<AudioClip>($"Assets/Music/{name}.{e}")).FirstOrDefault(c => c != null);
+
     private static Material Gas()
     {
         const string pfad = Stoffe + "Gas.mat";
@@ -220,8 +223,8 @@ public static partial class CharaktereEinbauen
             if (pfad == BotPfad && Lade<GameObject>(BotPfad) == null) AssetDatabase.CopyAsset("Assets/Prefabs/Player.prefab", BotPfad);
             GameObject g = PrefabUtility.LoadPrefabContents(pfad);
             var figur = new SerializedObject(g.GetComponent<PlayerCharacter>());
-            figur.FindProperty("footstep").objectReferenceValue = Lade<AudioClip>("Assets/Music/Footstep.wav");
-            figur.FindProperty("footstepFemale").objectReferenceValue = Lade<AudioClip>("Assets/Music/FootstepFemale.wav");
+            figur.FindProperty("footstep").objectReferenceValue = Schritt("Footstep");
+            figur.FindProperty("footstepFemale").objectReferenceValue = Schritt("FootstepFemale");
             figur.FindProperty("speakerIcon").objectReferenceValue = Lade<Sprite>("Assets/UI/Speaker.png");
             foreach (string tempo in new[] { "walkPace", "runPace", "injuredPace", "sneakPace" }) if (pfad == BotPfad) figur.FindProperty(tempo).floatValue = new SerializedObject(Lade<GameObject>("Assets/Prefabs/Player.prefab").GetComponent<PlayerCharacter>()).FindProperty(tempo).floatValue;
             figur.FindProperty("hologramShader").objectReferenceValue = Lade<Shader>(Ordner + "Hologram.shader");

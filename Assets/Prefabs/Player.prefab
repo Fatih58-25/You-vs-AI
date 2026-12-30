@@ -1029,8 +1029,8 @@ MonoBehaviour:
   voiceRange: 14
   whistleRange: 32
   speakerIcon: {fileID: 21300000, guid: e1f4d40a25ec82e4e83209e139ee82da, type: 3}
-  footstep: {fileID: 8300000, guid: b363d3ff4f45b8841b3ee9f1100d9f88, type: 3}
-  footstepFemale: {fileID: 8300000, guid: c243001900afa4948bf061dcc901be08, type: 3}
+  footstep: {fileID: 8300000, guid: ad5d72730e052c344b972368a4b49bf3, type: 3}
+  footstepFemale: {fileID: 8300000, guid: c1b9633e56a795549b546500b427dc04, type: 3}
   footstepDistance: 13
   ownStepVolume: 0.3
   otherStepVolume: 0.55
