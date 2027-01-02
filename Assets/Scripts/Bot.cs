@@ -7,10 +7,10 @@ using UnityEngine.AI;
 
 /// <summary>
 /// A character without a person behind it. Either the AI that pretends to be a hacked player, or a test player while developing.
-/// What it does looks like that player because all numbers and all words come from Mimic: speed, breaks, looking around, jumping, typing.
+/// This file is the body: walking, standing, jumping, doors, voting and the escape. What it wants is decided in BotMind.
 /// The server moves it, the look comes from PlayerCharacter.
 /// </summary>
-public class Bot : NetworkBehaviour
+public partial class Bot : NetworkBehaviour
 {
     [SerializeField] private float walkSpeed = 3.3f;
     [SerializeField] private float sprintSpeed = 5.8f;
@@ -33,15 +33,11 @@ public class Bot : NetworkBehaviour
     private Coroutine brain;
     private PlayerCharacter look;
     private NavMeshPath path;
-    private float nextTalk, lastAct;
-    private bool writing, typing; // nobody can walk while typing
     private float hop, jumpedAt = -10f;
-    private ulong suspect = GameRules.Nobody, calledBy = GameRules.Nobody;
-    private float suspectUntil;
     private WorldItem missed;
 
     private static GameRules Rules => GameRules.Instance;
-    private Mimic Player => Rules.HabitsOf(Identity);
+    private PlayerProfile Player => Rules.HabitsOf(Identity);
 
     /// <summary>Before spawning.</summary>
     public void Prepare(ulong id, bool isImpostor)
@@ -67,22 +63,17 @@ public class Bot : NetworkBehaviour
         if (!IsServer) return;
         identity.Value = startId;
         path = new NavMeshPath();
-        nextTalk = Time.time + Random.Range(25f, 60f);
-        lastAct = Time.time;
-        LobbyManager.Instance.ChatReceived += OnChat;
+        lastPlayed = Time.time;
+        WakeMind();
         brain = StartCoroutine(Think());
-    }
-
-    public override void OnNetworkDespawn()
-    {
-        if (IsServer && LobbyManager.Instance != null) LobbyManager.Instance.ChatReceived -= OnChat;
     }
 
     /// <summary>Test player that was a prisoner: back in its chamber for the escape.</summary>
     public void WakeUp(Vector3 chamber)
     {
         StopAllCoroutines();
-        impostor = hologram = writing = typing = false;
+        impostor = hologram = false;
+        WakeMind();
         GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(chamber, transform.rotation, transform.localScale);
         brain = StartCoroutine(Think());
     }
@@ -91,7 +82,8 @@ public class Bot : NetworkBehaviour
     public void StartOver()
     {
         StopAllCoroutines();
-        impostor = hologram = writing = typing = crouching.Value = false;
+        impostor = hologram = crouching.Value = false;
+        WakeMind();
         stampAt = -1;
         hasLamp.Value = true;
         if (ItemSpawner.Instance.RoomAt(transform.position + Vector3.down) < 0)
@@ -103,20 +95,60 @@ public class Bot : NetworkBehaviour
 
     // --- What to do next (server) ---
 
-    private IEnumerator Think()
+    /// <summary>Before the lights go out test players help with the tasks and look for their things.</summary>
+    private IEnumerator Prepare()
     {
-        yield return new WaitForSeconds(impostor ? Random.Range(1f, 3f) : Random.Range(3f, 7f));
-        while (true)
+        running = 50;
+        TeamTasks tasks = TeamTasks.Instance;
+        int number = (int)(Identity % 100);
+        switch (tasks != null ? tasks.Current : TeamTasks.Kind.None)
         {
-            if (Rules.CurrentPhase == GameRules.Phase.Escape) yield return Escape();
-            else if (stampAt >= 0) yield return Stamp();
-            else if (Rules.CurrentPhase == GameRules.Phase.Keys) yield return SearchThings();
-            else yield return LiveOn();
-            yield return null;
+            case TeamTasks.Kind.Question when saidInRound != tasks.Round:
+                saidInRound = tasks.Round;
+                SayTopic(Topic.Answer, TestAnswers[Random.Range(0, TestAnswers.Length)], Random.Range(3f, 20f));
+                break;
+            case TeamTasks.Kind.Code when saidInRound != tasks.Round:
+                saidInRound = tasks.Round;
+                foreach ((int place, int digit) in tasks.DigitsOf(Identity)) SayTopic(Topic.CodeDigit, $"{digit}, stelle {place}|{digit}, place {place}", Random.Range(4f, 25f));
+                break;
+            case TeamTasks.Kind.Code when tasks.Age > 110f && number == 0:
+                yield return MoveTo(tasks.SafeFloor, walkSpeed, 60f);
+                yield return Idle(3f);
+                if (Vector3.Distance(Feet, tasks.SafeFloor) < 2f && tasks.Current == TeamTasks.Kind.Code) tasks.EnterFor(Identity);
+                yield break;
+            case TeamTasks.Kind.Levers:
+                // One lever stays free for a real player, unless nobody comes
+                List<int> levers = new List<int>(tasks.ChosenLevers);
+                if (number >= (tasks.Age > 120f ? levers.Count : levers.Count - 1)) break;
+                int lever = levers[number];
+                yield return MoveTo(tasks.LeverFloor(lever), walkSpeed, 60f);
+                if (saidInRound != tasks.Round)
+                {
+                    saidInRound = tasks.Round;
+                    SayTopic(Topic.AtLever);
+                }
+                while (tasks.Current == TeamTasks.Kind.Levers && Vector3.Distance(Feet, tasks.LeverFloor(lever)) < 2f)
+                {
+                    if (!tasks.IsPulled(lever)) tasks.Pull(lever, Identity);
+                    yield return Idle(2f);
+                }
+                yield break;
+            case TeamTasks.Kind.Meeting:
+                if (tasks.MeetRoom < 0 && number == 0 && tasks.Age > 22f && saidInRound != tasks.Round && ItemSpawner.Instance.RoomAt(Feet) >= 0)
+                {
+                    saidInRound = tasks.Round;
+                    SayTopic(Topic.WhichRoom);
+                }
+                if (tasks.MeetRoom < 0) break;
+                if (ItemSpawner.Instance.RoomAt(Feet) != tasks.MeetRoom) yield return MoveTo(ItemSpawner.Instance.RandomFloorPoint(tasks.MeetRoom), walkSpeed, 60f);
+                else yield return Idle(2f);
+                yield break;
         }
+        yield return SearchThings();
     }
 
-    private bool Interrupted => stampAt >= 0 || (Rules.CurrentPhase == GameRules.Phase.Escape);
+    private int saidInRound = -1;
+    private static readonly string[] TestAnswers = { "me probably", "the basement no way", "run", "i would hide", "jan for sure", "the dolls upstairs", "nobody haha", "ich glaube ich", "der keller", "weglaufen" };
 
     /// <summary>Test players look for a flashlight and their key.</summary>
     private IEnumerator SearchThings()
@@ -127,7 +159,7 @@ public class Bot : NetworkBehaviour
         if (thing == null && !MatchManager.Instance.HasFound(Identity, ItemType.Battery)) thing = FindItem(ItemType.Battery);
         if (thing == null)
         {
-            yield return SearchRoom();
+            yield return Explore();
             yield break;
         }
 
@@ -138,7 +170,7 @@ public class Bot : NetworkBehaviour
         if (Vector3.Distance(thing.transform.position, transform.position) > 3f && missed != thing)
         {
             missed = thing;
-            yield return SearchRoom();
+            yield return Explore();
             yield break;
         }
         ItemType type = thing.ItemData.itemType;
@@ -161,115 +193,6 @@ public class Bot : NetworkBehaviour
         return best;
     }
 
-    /// <summary>During the hunt: go on like the player did, with everything that belongs to it.</summary>
-    private IEnumerator LiveOn()
-    {
-        bool dark = MatchManager.Instance.PowerOut;
-        if (hasLamp.Value && dark != lampOn.Value) lampOn.Value = dark;
-
-        float dice = Random.value;
-        if (calledBy != GameRules.Nobody) yield return Follow();
-        else if (dark && MatchManager.Instance.IsDark && dice < 0.2f) yield return AtGenerator();
-        else if (dice < 0.4f && Player.steps.Count > 150) yield return CopyWay();
-        else if (Random.value < Player.Sociable) yield return Follow();
-        else yield return SearchRoom();
-        if (Interrupted) yield break;
-
-        // As often as the player did it
-        float minutes = (Time.time - lastAct) / 60f;
-        lastAct = Time.time;
-        List<int> voices = Player.voices, dances = Player.dances;
-        if (voices.Count > 0 && Random.value < 1f - Mathf.Exp(-Player.VoicesPerMinute * minutes)) look.PlayVoice(voices[Random.Range(0, voices.Count)]);
-        else if (!impostor && Random.value < 0.12f) look.PlayVoice(Random.Range(0, 6));
-        if (dances.Count > 0 && Random.value < 1f - Mathf.Exp(-Player.DancesPerMinute * minutes))
-        {
-            look.PlayDance(dances[Random.Range(0, dances.Count)]);
-            for (float until = Time.time + Random.Range(4f, 10f); Time.time < until && !Interrupted;) yield return null;
-        }
-        TalkNowAndThen();
-        yield return Idle(Player.Pause());
-    }
-
-    /// <summary>Looks into a room like somebody who is searching: a few places, with stops.</summary>
-    private IEnumerator SearchRoom()
-    {
-        ItemSpawner spots = ItemSpawner.Instance;
-        int room = Random.Range(0, spots.roomNames.Length);
-        for (int i = 0; i < 3; i++) // rather one that is not too far away
-        {
-            int other = Random.Range(0, spots.roomNames.Length);
-            if (Vector3.Distance(spots.RoomCenter(other), Feet) < Vector3.Distance(spots.RoomCenter(room), Feet)) room = other;
-        }
-        for (int places = Random.Range(1, 4); places > 0 && !Interrupted && calledBy == GameRules.Nobody; places--)
-        {
-            yield return MoveTo(spots.RandomFloorPoint(room));
-            yield return Idle(Player.Pause());
-        }
-    }
-
-    /// <summary>Everybody wants the light back, so the AI pretends to.</summary>
-    private IEnumerator AtGenerator()
-    {
-        int room = System.Array.IndexOf(ItemSpawner.Instance.roomNames, "Generator");
-        if (room < 0) yield break;
-        yield return MoveTo(ItemSpawner.Instance.RandomFloorPoint(room));
-        yield return Idle(Random.Range(5f, 12f));
-    }
-
-    /// <summary>Walks a piece of the way that the player really walked, with the same breaks and turns.</summary>
-    private IEnumerator CopyWay()
-    {
-        List<Mimic.Step> steps = Player.steps;
-        int length = Random.Range(30, 90); // 6 to 18 seconds
-        int start = Random.Range(0, Mathf.Max(1, steps.Count - length));
-        // Not the first steps in the chamber, nobody gets in there any more
-        for (int tries = 0; tries < 10 && ItemSpawner.Instance.RoomAt(steps[start].position + Vector3.down) < 0; tries++) start = Random.Range(0, Mathf.Max(1, steps.Count - length));
-        if (ItemSpawner.Instance.RoomAt(steps[start].position + Vector3.down) < 0) yield break;
-        yield return MoveTo(steps[start].position + Vector3.down);
-        if (Vector3.Distance(transform.position, steps[start].position) > 1.5f) yield break;
-
-        for (int i = start + 1; i < Mathf.Min(start + length, steps.Count) && !Interrupted; i++)
-        {
-            Vector3 from = transform.position, to = steps[i].position;
-            if ((to - from).magnitude > 3f) break; // was teleported there
-            Quaternion fromLook = transform.rotation, toLook = Quaternion.Euler(0f, steps[i].yaw, 0f);
-            crouching.Value = steps[i].crouched;
-            OpenDoorAhead(to - from);
-            for (float t = 0f; t < 1f;)
-            {
-                if (!typing)
-                {
-                    t += Time.deltaTime / Mimic.StepSeconds;
-                    transform.SetPositionAndRotation(Vector3.Lerp(from, to, t), Quaternion.Slerp(fromLook, toLook, t));
-                }
-                yield return null;
-            }
-        }
-        crouching.Value = false;
-    }
-
-    /// <summary>Stays with somebody for a while. Whoever has called comes first.</summary>
-    private IEnumerator Follow()
-    {
-        Transform other = calledBy != GameRules.Nobody ? Rules.BodyOf(calledBy) : null;
-        calledBy = GameRules.Nobody;
-        for (int tries = 0; tries < 8 && other == null; tries++)
-        {
-            GameRules.Seat seat = Rules.Get(Random.Range(0, Rules.Count));
-            if (seat.id != Identity && seat.LooksActive) other = Rules.BodyOf(seat.id);
-        }
-        if (other == null) yield break;
-
-        float until = Time.time + Random.Range(10f, 26f);
-        float distance = Random.Range(1.8f, 3.8f);
-        while (Time.time < until && other != null && !Interrupted)
-        {
-            Vector3 way = other.position - transform.position;
-            if (way.magnitude > distance + 1.2f) yield return MoveTo(other.position + Vector3.down - way.normalized * distance, way.magnitude > 9f ? sprintSpeed : 0f, 1.5f);
-            else yield return Idle(Random.Range(0.4f, 1.6f), true, other);
-        }
-    }
-
     // --- Voting and escape ---
 
     private IEnumerator Stamp()
@@ -279,9 +202,11 @@ public class Bot : NetworkBehaviour
         if (Vector3.Distance(transform.position + Vector3.down, House.Instance.PortraitFront(chamber)) < 2f)
         {
             yield return Idle(Random.Range(0.6f, 2f), false);
-            Rules.SetStamp(Identity, chamber);
+            if (Rules.VoteClosesIn > 0f && (!Rules.TryGet(Identity, out GameRules.Seat me) || me.stamp != chamber)) Rules.SetStamp(Identity, chamber);
         }
         stampAt = -1;
+        // Nobody votes and runs away
+        afterVoteUntil = Time.time + Rules.VoteClosesIn + Random.Range(5f, 30f);
     }
 
     private IEnumerator Escape()
@@ -363,8 +288,9 @@ public class Bot : NetworkBehaviour
     /// <summary>Along the navigation mesh to a point on the floor. Opens doors on the way. Speed 0: walks, runs, sneaks and stops as the player does.</summary>
     private IEnumerator MoveTo(Vector3 floor, float speed = 0f, float maxSeconds = 45f)
     {
-        bool forStamp = stampAt >= 0, natural = speed <= 0f;
-        GameRules.Phase startPhase = Rules.CurrentPhase;
+        bool natural = speed <= 0f;
+        float checkAt = Time.time + 2.5f;
+        Vector3 checkPlace = Feet;
         if (!NavMesh.SamplePosition(floor, out NavMeshHit goal, 2.5f, NavMesh.AllAreas) ||
             !NavMesh.SamplePosition(Feet, out NavMeshHit here, 2.5f, NavMesh.AllAreas) ||
             !NavMesh.CalculatePath(here.position, goal.position, NavMesh.AllAreas, path)) { yield return new WaitForSeconds(0.3f); yield break; }
@@ -375,19 +301,31 @@ public class Bot : NetworkBehaviour
         if (natural) speed = PickSpeed();
         for (int i = 1; i < corners.Length; i++)
         {
-            while (Time.time < until && !(Interrupted && !forStamp && Rules.CurrentPhase != startPhase) && !(stampAt >= 0 && !forStamp))
+            while (Time.time < until && !Interrupted)
             {
                 if (typing)
                 {
                     until += Time.deltaTime;
+                    checkAt = Time.time + 2.5f;
                     yield return null;
                     continue;
+                }
+                // Does not get on: something is in the way, give up before it looks stupid
+                if (Time.time > checkAt)
+                {
+                    if (Vector3.Distance(Feet, checkPlace) < 0.25f)
+                    {
+                        StepDown();
+                        yield break;
+                    }
+                    (checkAt, checkPlace) = (Time.time + 2.5f, Feet);
                 }
                 if (natural && Time.time > nextStop)
                 {
                     float rest = Mathf.Min(5f, Player.Pause());
                     until += rest;
                     yield return Idle(rest);
+                    checkAt = Time.time + 2.5f;
                     nextStop = Time.time + Player.Way();
                     speed = PickSpeed();
                 }
@@ -494,89 +432,5 @@ public class Bot : NetworkBehaviour
             return true;
         }
         return false;
-    }
-
-    // --- Writing (server), the words come from Mimic ---
-
-    public static void SayAs(ulong id, string text)
-    {
-        if (!string.IsNullOrEmpty(text)) LobbyManager.Instance.ChatAs(id, text);
-    }
-
-    private Mimic.Situation Now()
-    {
-        ulong near = GameRules.Nobody, other = GameRules.Nobody;
-        float nearest = 6f;
-        var living = new List<ulong>();
-        for (int i = 0; i < Rules.Count; i++)
-        {
-            GameRules.Seat seat = Rules.Get(i);
-            Transform body = seat.id != Identity && seat.LooksActive ? Rules.BodyOf(seat.id) : null;
-            if (body == null) continue;
-            living.Add(seat.id);
-            float distance = Vector3.Distance(body.position, transform.position);
-            if (distance < nearest) (near, nearest) = (seat.id, distance);
-        }
-        living.Remove(near);
-        if (living.Count > 0) other = living[Random.Range(0, living.Count)];
-        // Stays with the same suspicion for a while
-        if (Time.time > suspectUntil || !living.Contains(suspect))
-        {
-            suspect = other;
-            suspectUntil = Time.time + Random.Range(70f, 160f);
-            // Rather somebody who is already under suspicion
-            foreach (ulong id in living)
-                if (Rules.TryGet(id, out GameRules.Seat a) && Rules.TryGet(suspect, out GameRules.Seat b) && Rules.Stamps(a.chamber) > Rules.Stamps(b.chamber)) suspect = id;
-        }
-        Rules.TryGet(Identity, out GameRules.Seat me);
-        return new Mimic.Situation
-        {
-            room = ItemSpawner.Instance.RoomAt(Feet), near = Name(near), other = Name(other), suspect = Name(suspect), phase = Rules.CurrentPhase,
-            dark = MatchManager.Instance.IsDark, voteOpen = Rules.VoteClosesIn > 0f, hasVoted = me.stamp >= 0
-        };
-    }
-
-    private static string Name(ulong id) => id == GameRules.Nobody ? null : GameRules.NameOf(id);
-    private bool CanTalk => Rules.CurrentPhase > GameRules.Phase.None && Rules.CurrentPhase < GameRules.Phase.Escaped && Rules.TryGet(Identity, out GameRules.Seat seat) && seat.LooksActive;
-
-    /// <summary>As often as the player used to write. Somebody who never wrote anything does not start now.</summary>
-    private void TalkNowAndThen()
-    {
-        if (Time.time < nextTalk) return;
-        bool silent = impostor && Player.messages.Count == 0;
-        float perMinute = impostor ? Mathf.Clamp(Player.MessagesPerMinute, 0.25f, 3f) : 0.6f;
-        nextTalk = Time.time + 60f / perMinute * Random.Range(0.5f, 1.5f);
-        if (!silent) StartCoroutine(Write(Player.Chat(Now()), 0.3f));
-    }
-
-    /// <summary>Something scary has just happened in the house.</summary>
-    public void Startle(bool close)
-    {
-        if (!CanTalk || Rules.CurrentPhase != GameRules.Phase.Hunt) return;
-        if (close && Player.voices.Contains(2) && Random.value < 0.35f) look.PlayVoice(2);
-        float chance = impostor ? Mathf.Clamp01(Player.MessagesPerMinute * 0.35f) : 0.15f;
-        if (Random.value < chance) StartCoroutine(Write(Player.Say(Mimic.Topic.Scared, Now(), Player.German()), Random.Range(0.8f, 2.5f)));
-    }
-
-    /// <summary>Somebody wrote something: read it, think, stop, type, send.</summary>
-    private void OnChat(ulong from, string message)
-    {
-        if (from == Identity || Rules.CurrentPhase != GameRules.Phase.Hunt || !CanTalk || from >= GameRules.FirstBotId && Random.value < 0.7f) return;
-        bool toMe = message.ToLowerInvariant().Contains(GameRules.NameOf(Identity).ToLowerInvariant());
-        if (System.Text.RegularExpressions.Regex.IsMatch(message.ToLowerInvariant(), @"\b(komm|kommt|come|hilfe|help)\b") && Random.value < (toMe ? 0.9f : 0.35f)) calledBy = from;
-        float chance = toMe ? 0.95f : !impostor ? 0.2f : Player.messages.Count == 0 ? 0.15f : Mathf.Clamp(0.25f + Player.MessagesPerMinute * 0.15f, 0.25f, 0.7f);
-        if (message.Contains("?")) chance += 0.15f;
-        if (Random.value < chance) StartCoroutine(Write(Player.Answer(message, toMe, Now()), Random.Range(0.8f, 2.2f) + message.Length * 0.04f));
-    }
-
-    private IEnumerator Write(string text, float thinking)
-    {
-        if (writing || string.IsNullOrEmpty(text)) yield break;
-        writing = true;
-        yield return new WaitForSeconds(thinking);
-        typing = true;
-        yield return new WaitForSeconds(Player.TypingTime(text));
-        typing = writing = false;
-        if (CanTalk) SayAs(Identity, text);
     }
 }

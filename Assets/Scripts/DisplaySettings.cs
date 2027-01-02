@@ -165,7 +165,7 @@ public class DisplaySettings : MonoBehaviour
         Rect rect = counterPosition switch
         {
             CounterCorner.TopLeft => new Rect(pad, pad, size.x + 8f, size.y + 4f),
-            CounterCorner.TopRight => new Rect(Screen.width - size.x - pad, pad, size.x + 8f, size.y + 4f),
+            CounterCorner.TopRight => new Rect(Screen.width - size.x - pad - WindowBar.Covered, WindowBar.Covered > 0f ? 4f : pad, size.x + 8f, size.y + 4f),
             CounterCorner.BottomLeft => new Rect(pad, Screen.height - size.y - pad, size.x + 8f, size.y + 4f),
             _ => new Rect(Screen.width - size.x - pad, Screen.height - size.y - pad, size.x + 8f, size.y + 4f),
         };
@@ -208,7 +208,25 @@ public class DisplaySettings : MonoBehaviour
             _ => FullScreenMode.Windowed
         };
 
+        if (mode == FullScreenMode.Windowed)
+        {
+            // A window has to fit on the screen together with its title bar
+            DisplayInfo screen = Screen.mainWindowDisplayInfo;
+            for (int i = CurrentResolutionIndex; i > 0 && (res.x > screen.workArea.width * 0.95f || res.y > screen.workArea.height * 0.92f); i--) res = SupportedResolutions[i - 1];
+        }
+
         Screen.SetResolution(res.x, res.y, mode);
+    }
+
+    /// <summary>From fullscreen to a window and back to the kind of fullscreen that was used before.</summary>
+    public void ToggleFullscreen()
+    {
+        if (Screen.fullScreen)
+        {
+            PlayerPrefs.SetInt("Set_LastFullscreen", (int)(windowMode == WindowMode.Windowed ? WindowMode.Borderless : windowMode));
+            SetWindowMode(WindowMode.Windowed);
+        }
+        else SetWindowMode((WindowMode)PlayerPrefs.GetInt("Set_LastFullscreen", (int)WindowMode.Borderless));
     }
 
     private static int GetDefaultResolutionIndex()

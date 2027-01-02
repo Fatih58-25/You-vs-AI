@@ -4,6 +4,7 @@
     "com.unity.multiplayer.center": "1.0.1",
     "com.unity.multiplayer.playmode": "2.0.2",
     "com.unity.netcode.gameobjects": "2.14.0",
+    "com.unity.services.cloud-build": "2.1.2",
     "com.unity.services.multiplayer": "2.4.1",
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",

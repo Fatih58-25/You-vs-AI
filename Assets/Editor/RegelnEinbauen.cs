@@ -72,6 +72,7 @@ public static partial class CharaktereEinbauen
         HausLichter licht = Object.FindFirstObjectByType<HausLichter>(); int kammer = licht.lampen.FindIndex(x => x != null && x.name.StartsWith("Kammer_"));
         for (int i = 0; i < licht.lampen.Count; i++) if (licht.lampen[i] != null && licht.lampen[i].name.StartsWith("Aufzug_")) { licht.staerken[i] = licht.staerken[kammer] * 1.5f; licht.lampen[i].range = 4f; licht.lampen[i].intensity = licht.staerken[i]; EditorUtility.SetDirty(licht.lampen[i]); }
         EditorUtility.SetDirty(licht);
+        AufgabenEinbauen(s, lobby);
         Schreibe("Regeln eingebaut");
     }
 

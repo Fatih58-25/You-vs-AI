@@ -19,6 +19,7 @@ public static partial class AblaufTest
     private const string Protokoll = "Logs/AblaufTest.txt", Ordner = "Logs/Testbilder/";
     private static StringBuilder log;
     private static IEnumerator lauf;
+    private static readonly System.Collections.Generic.Stack<IEnumerator> aussen = new System.Collections.Generic.Stack<IEnumerator>(); // Teile, die auf einen anderen warten
     private static double warteBis;
 
     static AblaufTest()
@@ -29,7 +30,7 @@ public static partial class AblaufTest
             SessionState.SetBool("AblaufTest", false);
             log = new StringBuilder();
             Application.logMessageReceived += Mitschreiben;
-            lauf = SessionState.GetString("AblaufArt", "") switch { "Regeln" => RegelLauf(), "Rollen" => RollenLauf(), _ => Lauf() };
+            lauf = SessionState.GetString("AblaufArt", "") switch { "Regeln" => RegelLauf(), "Rollen" => RollenLauf(), "KI" => KiLauf(), "Klein" => KleinLauf(), "Tueren" => TuerLauf(), _ => Lauf() };
             EditorApplication.update += Schritt;
         };
     }
@@ -52,20 +53,27 @@ public static partial class AblaufTest
         EditorApplication.EnterPlaymode();
     }
 
-    private static void Schreibe(string s) { log.AppendLine($"{Time.realtimeSinceStartup:F1}s {s}"); File.WriteAllText(Protokoll, log.ToString()); }
+    private static void Schreibe(string s) { log.AppendLine($"{Time.realtimeSinceStartup:F1}s [{Time.frameCount}] {s}"); File.WriteAllText(Protokoll, log.ToString()); }
     private static void Mitschreiben(string text, string spur, LogType art)
     {
-        if (art == LogType.Log) { if (text.StartsWith("[Items]") || text.StartsWith("[Power]") || text.StartsWith("[Rules]") || text.StartsWith("[Monster]")) Schreibe(text); return; }
+        if (art == LogType.Log) { if (text.StartsWith("[Items]") || text.StartsWith("[Power]") || text.StartsWith("[Rules]") || text.StartsWith("[Monster]") || text.StartsWith("[Tasks]") || text.StartsWith("[Mind]")) Schreibe(text); return; }
         Schreibe($"[{art}] {text}" + (art == LogType.Warning ? "" : "\n" + string.Join("\n", spur.Split('\n').Take(6))));
     }
 
     private static void Schritt()
     {
         if (!EditorApplication.isPlaying) { Ende(); return; }
+        // Auch weiterspielen, wenn das Fenster verdeckt oder der Bildschirm aus ist
+        EditorApplication.QueuePlayerLoopUpdate(); UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
         if (EditorApplication.timeSinceStartup < warteBis) return;
         try
         {
-            if (!lauf.MoveNext()) { Schreibe("FERTIG"); Ende(); EditorApplication.ExitPlaymode(); return; }
+            if (!lauf.MoveNext())
+            {
+                if (aussen.Count > 0) { lauf = aussen.Pop(); return; }
+                Schreibe("FERTIG"); Ende(); EditorApplication.ExitPlaymode(); return;
+            }
+            if (lauf.Current is IEnumerator innen) { aussen.Push(lauf); lauf = innen; return; }
             if (lauf.Current is float f) warteBis = EditorApplication.timeSinceStartup + f;
         }
         catch (Exception e) { Schreibe("TESTFEHLER " + e); Ende(); EditorApplication.ExitPlaymode(); }
@@ -239,6 +247,7 @@ public static partial class AblaufTest
             Schreibe($"Match: {MatchManager.Instance.CurrentState}, Position {FPSController.LocalInstance.transform.position}, Items {UnityEngine.Object.FindObjectsByType<WorldItem>(FindObjectsSortMode.None).Length}, Lobby sichtbar {LobbyUI.IsVisible}, Tasten blockiert {GameFlow.InputBlocked}, Maus {Cursor.lockState}");
             Bild("11_Match"); yield return 0.5f;
             if (Ausfuehrlich) { IEnumerator geister = Geister(); while (geister.MoveNext()) yield return geister.Current; }
+            TeamTasks.Instance.Finish();
             // Stromausfall wie im Spiel: die drei Sachen aufheben, flackern, dunkel, Generator reparieren
             FPSController ich2 = FPSController.LocalInstance; Generator gen = UnityEngine.Object.FindFirstObjectByType<Generator>(); Bounds gb = gen.GetComponentsInChildren<BoxCollider>()[0].bounds, gb2 = gen.GetComponentsInChildren<BoxCollider>()[1].bounds;
             Vector3 vorGen = new Vector3(gb.center.x, gb.min.y + 1.05f, gb.min.z - 0.9f); Vector3 zurueck = ich2.transform.position;

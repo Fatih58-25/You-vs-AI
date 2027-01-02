@@ -602,8 +602,6 @@ MonoBehaviour:
   eyes: {x: 0, y: 0.09, z: 0.1}
   thirdPersonDistance: 2.4
   thirdPersonShoulder: 0.35
-  fpsBlendStartPitch: 30
-  fpsBlendEndPitch: 50
 --- !u!136 &6291783182525048988
 CapsuleCollider:
   m_ObjectHideFlags: 0

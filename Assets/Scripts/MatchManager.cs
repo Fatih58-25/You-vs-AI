@@ -202,7 +202,7 @@ public class MatchManager : NetworkBehaviour
 
         // For testing (host, only while developing): play a certain role right after the power cut. As typed letters,
         // because the key codes of umlauts depend on the keyboard
-        string typed = GameRules.Developing && currentState.Value == MatchState.Playing && !PauseMenuUI.IsOpen && !LobbyUI.UsesKeys ? Input.inputString.ToLowerInvariant() : "";
+        string typed = GameRules.Developing && currentState.Value == MatchState.Playing && !PauseMenuUI.IsOpen && !LobbyUI.UsesKeys && !TeamTasks.UsesKeys ? Input.inputString.ToLowerInvariant() : "";
         if (typed.Contains("\u00e4")) StartTest(GameRules.Role.Active);
         else if (typed.Contains("\u00f6")) StartTest(GameRules.Role.Hacked);
         else if (typed.Contains("\u00fc")) StartTest(GameRules.Role.Hologram);
@@ -343,7 +343,8 @@ public class MatchManager : NetworkBehaviour
         playersReady.Value = ready;
         Debug.Log(progress);
 
-        if (!everyone || alive == 0 || chatMessages < messagesForPowerCut) return;
+        // The tasks for everybody come first, without them the AI would know too little
+        if (!everyone || alive == 0 || chatMessages < messagesForPowerCut || (TeamTasks.Instance != null && !TeamTasks.Instance.Done)) return;
         powerCutDone = true;
         SetPowerOut(true);
     }
@@ -359,10 +360,14 @@ public class MatchManager : NetworkBehaviour
         if (rules.CurrentPhase != GameRules.Phase.Keys || powerCutDone) return;
         foreach (ItemType type in itemsForPowerCut)
         {
+            bool inSafe = type == ItemType.Key && TeamTasks.KeysInSafe;
+            if (inSafe && !TeamTasks.Instance.SafeIsOpen) continue;
             int missing = 0;
             for (int i = 0; i < rules.Count; i++) if (rules.Get(i).alive && !HasFound(rules.Get(i).id, type)) missing++;
             foreach (WorldItem thing in things) if (thing.IsSpawned && thing.ItemData.itemType == type) missing--;
-            for (; missing > 0; missing--) ItemSpawner.Instance.SpawnOne(type);
+            for (; missing > 0; missing--)
+                if (inSafe) TeamTasks.Instance.AddKey();
+                else ItemSpawner.Instance.SpawnOne(type);
         }
     }
 

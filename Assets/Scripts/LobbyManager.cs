@@ -188,8 +188,8 @@ public class LobbyManager : NetworkBehaviour
             // Prisoners and the dead cannot reach the others any more
             if (rules.IsLocked(id) || rules.CurrentPhase >= GameRules.Phase.Escaped) return;
         }
-        if (rules != null && rules.CurrentPhase != GameRules.Phase.None) rules.HabitsOf(id).Read(message, typingSeconds);
         ChatClientRpc(id, message);
+        if (rules != null) rules.Wrote(id, message, Mathf.Max(0f, typingSeconds));
         MatchManager.Instance.ReportChatMessage();
     }
 
@@ -208,7 +208,9 @@ public class LobbyManager : NetworkBehaviour
     /// <summary>Server only: the AI writes in the name of a player.</summary>
     public void ChatAs(ulong id, string message)
     {
-        if (IsServer) ChatClientRpc(id, message);
+        if (!IsServer) return;
+        ChatClientRpc(id, message);
+        GameRules.Instance.Wrote(id, message);
     }
 
     // --- Chat commands (server) ---

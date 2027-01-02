@@ -60,7 +60,7 @@ public static partial class AblaufTest
             lobby.SetReady(true);
             ende = Time.realtimeSinceStartup + 25f; while (MatchManager.Instance.CurrentState != MatchManager.MatchState.Playing && Time.realtimeSinceStartup < ende) yield return 0.2f;
             yield return 2.5f;
-            Schreibe($"Match {MatchManager.Instance.CurrentState}, Phase {R.CurrentPhase}: {Sitze()}"); if (R.CurrentPhase != Phase.Keys) yield break;
+            Schreibe($"Match {MatchManager.Instance.CurrentState}, Phase {R.CurrentPhase}: {Sitze()}"); if (R.CurrentPhase != Phase.Keys) yield break; TeamTasks.Instance.Finish();
             R.TryGetLocal(out GameRules.Seat ich); Vector3 kammer = R.ChamberSpawn(ich.chamber);
             R.TestHack(runde == 2);
             Bild($"62_Kammer_R{runde}"); yield return 0.5f;
@@ -191,7 +191,7 @@ public static partial class AblaufTest
         RulesUI rui = UnityEngine.Object.FindFirstObjectByType<RulesUI>(); RulesUI.Watch(true); GameRules.Seat ziel = Enumerable.Range(0, R.Count).Select(i => R.Get(i)).First(x => x.role == Role.Active && x.alive); Sitz(Mein.id, x => { x.gas = 45f; x.task = Trick.Monster; x.taskTarget = ziel.id; x.taskUntil = R.Now + 90f; return x; }); int zr = -1; ende = Time.realtimeSinceStartup + 20f; while (zr < 0 && Time.realtimeSinceStartup < ende) { zr = ItemSpawner.Instance.RoomAt(Leib(ziel.id).position + Vector3.down); yield return 0.2f; }
         int leerR = Enumerable.Range(0, 28).First(r => Enumerable.Range(0, R.Count).All(i => Leib(R.Get(i).id) == null || Vector3.Distance(Leib(R.Get(i).id).position, ItemSpawner.Instance.RoomCenter(r)) > 12f)); R.TrickServerRpc(Trick.Monster, leerR); yield return 0.3f; Schreibe($"Monster in leeres Zimmer: erledigt {Mein.task == Trick.None}, '{Feld<string>(rui, "message")}'"); Ruf(rui, "Select", zr); yield return 2.5f; Bild("D2_Pult"); zr = Mathf.Max(0, ItemSpawner.Instance.RoomAt(Leib(ziel.id).position + Vector3.down)); R.TrickServerRpc(Trick.Monster, zr); yield return 0.4f; Schreibe($"Monster zu {GameRules.NameOf(ziel.id)}: erledigt {Mein.task == Trick.None}, Gas {Mein.gas:F0}"); yield return 5f;
         foreach (Trick t in new[] { Trick.Lights, Trick.Noise, Trick.Door }) { Sitz(Mein.id, x => { x.task = t; x.taskTarget = GameRules.Nobody; x.taskUntil = R.Now + 60f; return x; }); R.TrickServerRpc(t, 0); yield return 0.3f; Schreibe($"{t}: erledigt {Mein.task == Trick.None}"); yield return 5.3f; }
-        Bot ki = UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).First(b => b.Identity == R.HackedId); foreach (string f in new[] { "lena wo bist du?", "wer ist es??", "lena bist du die ki?", "hat jemand noch eine batterie?", "kommt mal alle her" }) { ki.StopAllCoroutines(); foreach (string fl in new[] { "writing", "typing" }) typeof(Bot).GetField(fl, Alles).SetValue(ki, false); Ruf(ki, "OnChat", 0UL + 5UL, f); Schreibe($"[Frage] {f}"); yield return 9f; } ki.StopAllCoroutines(); typeof(Bot).GetField("typing", Alles).SetValue(ki, false); typeof(Bot).GetField("writing", Alles).SetValue(ki, false); typeof(Bot).GetField("brain", Alles).SetValue(ki, ki.StartCoroutine((IEnumerator)Ruf(ki, "Think")));
+        Bot ki = UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).First(b => b.Identity == R.HackedId); foreach (string f in new[] { "lena wo bist du?", "wer ist es??", "lena bist du die ki?", "hat jemand noch eine batterie?", "kommt mal alle her" }) { LobbyManager.Instance.ChatAs(Enumerable.Range(0, R.Count).Select(k => R.Get(k)).First(k => k.LooksActive && k.id != ki.Identity).id, f.Replace("lena", GameRules.NameOf(ki.Identity))); Schreibe($"[Frage] {f}"); yield return 9f; }
         { var weg = new System.Collections.Generic.List<float>(); Vector3 lp = ki.transform.position; for (int i = 0; i < 100; i++) { yield return 0.2f; if (ki == null) break; weg.Add(Vector3.ProjectOnPlane(ki.transform.position - lp, Vector3.up).magnitude / 0.2f); lp = ki.transform.position; } Schreibe($"KI bewegt sich 20 s: steht {weg.Count(x => x < 0.4f) * 100 / weg.Count}%, geht {weg.Count(x => x >= 0.4f && x < 4.4f) * 100 / weg.Count}%, rennt {weg.Count(x => x >= 4.4f && x < 15f) * 100 / weg.Count}%"); }
         Sitz(Mein.id, x => { x.gas = 99.99f; return x; }); yield return 2f; RulesUI.Watch(false); yield return 5.5f; Schreibe($"Vergast: lebt {Mein.alive}, steht {!RulesUI.Watching}, laeuft {!PlayerStats.LocalInstance.IsDead}, Phase {R.CurrentPhase}"); Pose st = House.Instance.Chair(Mein.chamber); Vector3 seh = R.ChamberSpawn(Mein.chamber); Ich.Teleport(st.position + st.rotation * new Vector3(1.3f, 1.05f, -1.1f), Quaternion.LookRotation(st.rotation * new Vector3(-1.3f, 0f, 1.1f))); yield return 0.8f; Bild("D3_Eigene_Leiche"); yield return 0.4f;
 
@@ -199,29 +199,6 @@ public static partial class AblaufTest
         if (R.CurrentPhase == Phase.Hunt) Ruf(R, "End", Phase.AiWon); yield return 1f; Bild("E1_Ende"); Schreibe($"Ende: {R.CurrentPhase}, Tasten gesperrt {GameFlow.InputBlocked}, Maus {Cursor.lockState}, Hinweise {Feld<UnityEngine.UI.Text>(UnityEngine.Object.FindFirstObjectByType<LobbyUI>(), "hintText").enabled}"); yield return 0.4f;
         { IEnumerator kl = Klick(new Vector2(512f * Screen.width / Screen.height, 883f)); while (kl.MoveNext()) yield return kl.Current; } yield return 3.5f; Schreibe($"Nach dem Knopf: {MatchManager.Instance.CurrentState}, Lobby {LobbyUI.IsVisible}, gesperrt {RulesUI.MatchOver}, Leichen {Feld<System.Collections.Generic.List<GameObject>>(House.Instance, "corpses").Count}"); Bild("E2_Lobby"); yield return 0.4f;
         GameFlow.PlayerName = vorher;
-    }
-
-    /// <summary>Was die KI schreiben wuerde, fuer drei erfundene Spieler.</summary>
-    [MenuItem("Tools/Game/Test/KI Texte zeigen")]
-    private static void Texte()
-    {
-        var b = new System.Text.StringBuilder();
-        foreach ((string wer, string[] sagt) in new[] {
-            ("Deutsch, locker", new[] { "ey wo seid ihr", "bin in der küche digga", "kp wer das ist xD", "hab mein key", "wer is noch unten", "ich glaub das is jan haha", "warte kurz", "jo komme", "is jemand am generator" }),
-            ("Deutsch, ordentlich", new[] { "Hallo, wo seid ihr?", "Ich bin gerade in der Bibliothek.", "Ich habe meinen Schlüssel.", "Wer war vorhin alleine?", "Ich glaube, es ist Viktoria.", "Ich komme zu dir." }),
-            ("English", new[] { "where r u guys", "im in the kitchen", "idk who it is lol", "got my key", "i think its jan", "omw", "can u come to the generator" }),
-            ("noch nie geschrieben", new string[0]) })
-        {
-            b.AppendLine("== " + wer);
-            foreach ((string lage, Mimic.Situation s) in new[] {
-                ("Suche", new Mimic.Situation { room = -1, near = "Mila", other = "Tom", suspect = "Tom", phase = Phase.Keys }), ("dunkel", new Mimic.Situation { room = -1, other = "Tom", suspect = "Mila", phase = Phase.Hunt, dark = true }), ("Wahl", new Mimic.Situation { room = -1, near = "Tom", other = "Mila", suspect = "Mila", phase = Phase.Hunt, voteOpen = true }) })
-            {
-                var m = new Mimic(); foreach (string x in sagt) m.Read(x, x.Length / 5f);
-                b.AppendLine($"  {lage}: " + string.Join(" | ", Enumerable.Range(0, 8).Select(_ => m.Chat(s) ?? "-")));
-                if (lage == "Wahl") foreach (string f in new[] { "wo bist du?", "Lena bist du die ki?", "who is it?", "hast du deinen schlüssel?", "komm mal her", "warum bist du so leise?", "haha" }) b.AppendLine($"    {f} -> " + string.Join(" | ", Enumerable.Range(0, 3).Select(_ => m.Answer(f, f.StartsWith("Lena") || f.Contains("du"), s) ?? "(nichts)")));
-            }
-        }
-        System.IO.File.WriteAllText("Logs/KI_Texte.txt", b.ToString());
     }
 
     private static IEnumerator Waehle(int kammer, string bild)
@@ -316,7 +293,7 @@ public static partial class AblaufTest
         if (ich.task == Trick.Monster) { int wo = ItemSpawner.Instance.RoomAt(Leib(ich.taskTarget).position + Vector3.down); if (wo >= 0) Ruf(rui, "Select", wo); }
         Schreibe($"Verlangt {ich.task} {(ich.taskTarget == GameRules.Nobody ? "" : GameRules.NameOf(ich.taskTarget))}"); yield return 1f; Bild("81_Aufgabe"); yield return 0.3f;
         { IEnumerator kl = Klick(new Vector2(b - 230f, 236f + 68f * Array.IndexOf(GameRules.Tricks(Role.Hacked), ich.task) + 29f)); while (kl.MoveNext()) yield return kl.Current; } yield return 0.4f; R.TryGetLocal(out ich); Schreibe($"Markierten Knopf geklickt: Aufgabe erledigt {ich.task == Trick.None}"); yield return 5.5f;
-        foreach (string s in new[] { "Lena wo bist du?", "wer ist die ki??", "hast du deinen schlüssel?", "kommt mal her" }) { Ruf(ki, "OnChat", GameRules.FirstBotId, s); yield return 4f; }
+        foreach (string s in new[] { "Lena wo bist du?", "wer ist die ki??", "hast du deinen schlüssel?", "kommt mal her" }) { LobbyManager.Instance.ChatAs(Enumerable.Range(0, R.Count).Select(k => R.Get(k).id).First(k => k >= GameRules.FirstBotId), s); yield return 4f; }
         // Der KI zusehen
         ItemSpawner orte = ItemSpawner.Instance;
         for (int i = 0; i < 3; i++) { yield return 5f; int r = orte.RoomAt(ki.transform.position + Vector3.down); Schreibe($"KI bei {ki.transform.position:F1} {(r < 0 ? "-" : House.RoomName(r))}"); if (r >= 0) { Ruf(rui, "Select", r); yield return 0.3f; Bild("82_KI" + i); yield return 0.3f; } }

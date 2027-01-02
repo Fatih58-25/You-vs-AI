@@ -135,11 +135,27 @@ public class MonsterSpawner : NetworkBehaviour
     /// <summary>Server only: a prisoner sends a monster to somebody.</summary>
     public void SendTo(NetworkObject target)
     {
-        if (TryRoom(target, 0.65f)) return;
+        if (TryHallway(target) || TryRoom(target, 0.65f)) return;
         // No free spot around: right behind, in the same room
         Vector3 feet = target.transform.position + Vector3.down;
         int room = ItemSpawner.Instance.RoomAt(feet);
         Appear(feet - target.transform.forward * 1.6f, target, Kind.Stand, room < 0 ? "hallway" : ItemSpawner.Instance.roomNames[room]);
+    }
+
+    /// <summary>The start hallway has no spots of its own: somewhere along it, in sight of the player and of the camera.</summary>
+    private bool TryHallway(NetworkObject target)
+    {
+        Vector3 feet = target.transform.position + Vector3.down;
+        if (!House.InHallway(feet)) return false;
+        float side = Vector3.Dot(target.transform.forward, Vector3.forward) >= 0f ? 1f : -1f; // first in front of the player
+        foreach (float distance in new[] { 5f, 4f, 6.5f, 3f, -5f, -4f, -6.5f, -3f })
+        {
+            Vector3 point = new Vector3(House.CameraMiddle(House.Hallway).x, House.CameraMiddle(House.Hallway).y, feet.z + side * distance);
+            if (!House.InHallway(point) || !IsFree(point, target.transform)) continue;
+            Appear(point, target, Random.value < 0.65f ? Kind.Run : Kind.Stand, "start hallway");
+            return true;
+        }
+        return false;
     }
 
     private bool TryRoom(NetworkObject target, float chanceToRun = -1f)
@@ -194,6 +210,7 @@ public class MonsterSpawner : NetworkBehaviour
         int monster = Random.Range(0, monsters.Length);
         Debug.Log($"[Monster] {monsters[monster].prefab.name}: {kind}, {place} {point:F1}");
         AppearClientRpc(monster, point, target, kind);
+        if (GameRules.Instance != null) GameRules.Instance.Crowd.Happened(Happening.Monster, point);
     }
 
     private static string NearestRoom(Vector3 point)

@@ -32,10 +32,12 @@ public class Generator : MonoBehaviour, IInteractable
     private float messageUntil;
     private GUIStyle style;
 
+    public static Generator Instance { get; private set; }
     private static bool Dark => MatchManager.Instance != null && MatchManager.Instance.IsDark;
 
     void Awake()
     {
+        Instance = this;
         source.clip = runningLoop;
         source.loop = true;
     }
@@ -46,6 +48,23 @@ public class Generator : MonoBehaviour, IInteractable
     public Vector3 GetIndicatorWorldPosition()
     {
         return FPSController.LocalInstance == null ? transform.position : Nearest().bounds.ClosestPoint(FPSController.LocalInstance.transform.position + Vector3.up * 0.2f);
+    }
+
+    /// <summary>For the bots: a free place on the floor right next to one of the generators.</summary>
+    public Vector3 StandNear(Vector3 from)
+    {
+        Vector3 best = transform.position;
+        float nearest = float.MaxValue;
+        foreach (BoxCollider machine in machines)
+            for (int side = 0; side < 4; side++)
+            {
+                Bounds b = machine.bounds;
+                Vector3 way = Quaternion.Euler(0f, side * 90f, 0f) * Vector3.forward;
+                Vector3 place = b.center + Vector3.Scale(way, b.extents + Vector3.one * 0.6f) - Vector3.up * b.extents.y;
+                if (!UnityEngine.AI.NavMesh.SamplePosition(place, out UnityEngine.AI.NavMeshHit hit, 0.8f, UnityEngine.AI.NavMesh.AllAreas) || Vector3.Distance(hit.position, from) >= nearest) continue;
+                (best, nearest) = (hit.position, Vector3.Distance(hit.position, from));
+            }
+        return best;
     }
 
     private BoxCollider Nearest()

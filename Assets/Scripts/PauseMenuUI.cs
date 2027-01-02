@@ -239,7 +239,7 @@ public class PauseMenuUI : MonoBehaviour
             return;
         }
 
-        if (!Input.GetKeyDown(toggleKey) || LobbyUI.UsesEscape || inventoryWasOpen) return;
+        if (!Input.GetKeyDown(toggleKey) || LobbyUI.UsesEscape || TeamTasks.UsesEscape || inventoryWasOpen) return;
         if (IsOpen && settingsPage.activeSelf) ShowPage(false);
         else SetOpen(!IsOpen);
     }
@@ -255,6 +255,7 @@ public class PauseMenuUI : MonoBehaviour
         IsOpen = open;
         waitingFor = -1;
         panel.SetActive(open);
+        if (open && windowModeDropdown != null && DisplaySettings.Instance != null) windowModeDropdown.SetValueWithoutNotify((int)DisplaySettings.Instance.CurrentWindowMode); // F11 or the bar
         if (open) ShowPage(openSettings);
         else PlayerPrefs.Save();
 

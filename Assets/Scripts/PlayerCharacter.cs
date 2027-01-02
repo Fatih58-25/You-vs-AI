@@ -13,6 +13,8 @@ using UnityEngine.Rendering;
 public class PlayerCharacter : NetworkBehaviour
 {
     public static PlayerCharacter Local { get; private set; }
+    /// <summary>Everybody on this computer, bots as well.</summary>
+    public static readonly List<PlayerCharacter> All = new List<PlayerCharacter>();
 
     [SerializeField] private Renderer placeholder;
     [SerializeField] private Camera view;
@@ -105,6 +107,7 @@ public class PlayerCharacter : NetworkBehaviour
     private string state;
     private float bodyYaw;
     private int dance = -1;
+    public bool IsDancing => dance >= 0;
     private float danceEnds;
     private Vector3 danceStart;
 
@@ -118,7 +121,10 @@ public class PlayerCharacter : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        All.Add(this);
         bot = GetComponent<Bot>();
+        // Nothing to see until somebody has picked a character
+        if (placeholder != null) placeholder.enabled = false;
         if (IsMine)
         {
             Local = this;
@@ -150,6 +156,7 @@ public class PlayerCharacter : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        All.Remove(this);
         if (sittingBody != null) Destroy(sittingBody);
         if (Local == this) Local = null;
     }

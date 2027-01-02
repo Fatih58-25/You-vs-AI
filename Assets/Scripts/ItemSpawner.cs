@@ -107,6 +107,13 @@ public class ItemSpawner : NetworkBehaviour
         if (IsServer && fitting.Count > 0) Place(fitting[Random.Range(0, fitting.Count)], Random.Range(0, roomNames.Length));
     }
 
+    /// <summary>Server only: lies in exactly this place on the floor.</summary>
+    public void SpawnAt(ItemType type, Vector3 floor)
+    {
+        Entry entry = items.Find(e => e.prefab.GetComponent<WorldItem>().ItemData.itemType == type);
+        if (IsServer && entry != null) Instantiate(entry.prefab, floor + Vector3.up * entry.heightOffset, entry.restRotation).GetComponent<NetworkObject>().Spawn(true);
+    }
+
     private void Place(Entry entry, int room)
     {
         Vector3 position = RandomFloorPoint(room) + Vector3.up * entry.heightOffset;
@@ -129,7 +136,11 @@ public class ItemSpawner : NetworkBehaviour
         var result = new List<Placement>();
         var queue = new List<Entry>();
         foreach (Entry e in items)
+        {
+            // The keys are waiting in the safe
+            if (TeamTasks.KeysInSafe && e.prefab.GetComponent<WorldItem>().ItemData.itemType == ItemType.Key) continue;
             for (int i = 0; i < e.perPlayer * playerCount; i++) queue.Add(e);
+        }
         Shuffle(queue);
 
         int rooms = roomNames.Length;

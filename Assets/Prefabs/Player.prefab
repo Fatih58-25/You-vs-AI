@@ -980,6 +980,25 @@ MonoBehaviour:
   flashlightModel: {fileID: 5654590718182885786}
   fpsFlashlightModel: {fileID: 6679866559794498064}
   fpsFlashlightLight: {fileID: 7037997568619606425}
+  lockFpsFov: 1
+  referenceFov: 60
+  enableFpsSway: 1
+  lookSwayPosAmount: 0.00016
+  maxLookSwayPos: 0.045
+  lookSwayRotAmount: 0.022
+  maxLookSwayRot: 6
+  lookSwaySmooth: 10
+  enableFpsBob: 1
+  walkBobFreq: 8.5
+  sprintBobFreq: 12.5
+  walkBobPosX: 0.014
+  walkBobPosY: 0.016
+  walkBobRotAmount: 1.4
+  idleBobFreq: 1.6
+  idleBobAmount: 0.0035
+  strafeOffsetAmount: 0.018
+  strafeTiltAmount: 2.2
+  bobSmooth: 11
   maxBattery: 100
   drainDurationSeconds: 150
   lowBatteryThreshold: 0.25
@@ -1038,8 +1057,6 @@ MonoBehaviour:
   eyes: {x: 0, y: 0.09, z: 0.1}
   thirdPersonDistance: 2.4
   thirdPersonShoulder: 0.35
-  fpsBlendStartPitch: 30
-  fpsBlendEndPitch: 50
 --- !u!1 &2843350857811371565
 GameObject:
   m_ObjectHideFlags: 0

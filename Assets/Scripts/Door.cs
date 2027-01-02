@@ -55,6 +55,12 @@ public class Door : MonoBehaviour, IInteractable
     public bool IsOpen { get; private set; }
     public bool IsMoving => Mathf.Abs(currentProgress - targetProgress) > 0.002f || Mathf.Abs(angularVelocity) > 0.008f;
 
+    // Nobody gets stuck in a door: it waits for whoever stands in its way, and while it swings one can walk through the leaf
+    private const float BodyRadius = 0.3f, LeafHalf = 0.05f, SoftFrom = 0.3f;
+    private Vector3[] closedArms; // from the hinge to the free edge
+    private Collider[] leafColliders;
+    private bool passable;
+
     private Quaternion[] closedRotations;
     private Vector3 center;
     private Vector3 positiveSwingNormal = Vector3.forward;
@@ -90,6 +96,16 @@ public class Door : MonoBehaviour, IInteractable
         closedRotations = new Quaternion[leaves.Length];
         for (int i = 0; i < leaves.Length; i++)
             closedRotations[i] = leaves[i].rotation;
+        closedArms = new Vector3[leaves.Length];
+        var colliders = new System.Collections.Generic.List<Collider>();
+        for (int i = 0; i < leaves.Length; i++)
+        {
+            Vector3 arm = (leaves[i].GetComponent<Renderer>().bounds.center - leaves[i].position) * 2f;
+            arm.y = 0f;
+            closedArms[i] = arm;
+            colliders.AddRange(leaves[i].GetComponentsInChildren<Collider>(true));
+        }
+        leafColliders = colliders.ToArray();
 
         if (leaves.Length > 0)
         {
@@ -278,13 +294,70 @@ public class Door : MonoBehaviour, IInteractable
         audioSource.Play();
     }
 
+    // --- Who is in the way? ---
+
+    /// <summary>Would a leaf at this angle stand inside somebody? extra: a little more room around the body.</summary>
+    private bool Touches(Vector3 body, float progress, float extra)
+    {
+        if (Mathf.Abs(body.y - Middle.y) > 1.6f) return false;
+        for (int i = 0; i < leaves.Length; i++)
+        {
+            Vector3 arm = Quaternion.AngleAxis((i < openAngles.Length ? openAngles[i] : 90f) * progress, Vector3.up) * closedArms[i], way = body - leaves[i].position;
+            way.y = 0f;
+            float along = Mathf.Clamp01(Vector3.Dot(way, arm) / Mathf.Max(0.01f, arm.sqrMagnitude));
+            if ((way - arm * along).magnitude < BodyRadius + LeafHalf + extra) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Somebody stands where the door would go through while it closes.</summary>
+    private bool SomebodyInTheWay()
+    {
+        foreach (PlayerCharacter body in PlayerCharacter.All)
+        {
+            if (body == null || (body.transform.position - Middle).sqrMagnitude > 9f) continue;
+            // Nobody can see a hologram, so a door must not give it away
+            if (body != PlayerCharacter.Local && GameRules.Instance != null && GameRules.Instance.TryGet(body.Identity, out GameRules.Seat seat) && !seat.LooksActive) continue;
+            for (int step = 0; step <= 6; step++)
+                if (Touches(body.transform.position, currentProgress * step / 6f, 0.04f)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>A leaf that is clearly open or moving never pushes the own player around. It is solid again when it rests and nobody is inside it.</summary>
+    private void UpdatePassable()
+    {
+        FPSController player = FPSController.LocalInstance;
+        if (player == null || leaves.Length == 0) return;
+        Vector3 body = player.transform.position;
+        if ((body - Middle).sqrMagnitude > 16f) return;
+        bool resting = !IsMoving && !isBeingPushed && !usingRemotePush;
+        bool now = slamAt >= 0f || (Mathf.Abs(currentProgress) > SoftFrom && !resting) || Touches(body, currentProgress, passable ? 0.02f : -0.03f);
+        // Again every time: Unity forgets it when the player was teleported
+        if (!now && !passable) return;
+        passable = now;
+        Collider own = player.GetComponent<CharacterController>();
+        foreach (Collider leaf in leafColliders) if (leaf != null && leaf.enabled && leaf.gameObject.activeInHierarchy && own.enabled) Physics.IgnoreCollision(own, leaf, now);
+    }
+
     void Update()
     {
+        UpdatePassable();
         if (UpdateSlam()) return;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
         UpdateBodyPush(dt);
         UpdateAutoClose(dt);
+
+        // On the way shut and somebody steps in: stays where it is until the way is free
+        if (isSlowClosing && Mathf.Abs(currentProgress) > 0.02f && SomebodyInTheWay())
+        {
+            isSlowClosing = false;
+            targetProgress = currentProgress;
+            angularVelocity = 0f;
+            usingRemotePush = true;
+            releaseTimer = 0.35f;
+        }
 
         if (!IsMoving) return;
 
@@ -368,13 +441,13 @@ public class Door : MonoBehaviour, IInteractable
 
         velocity.y = 0f;
         Vector3 dirToDoor = dist > 0.001f ? flatToDoor / dist : Vector3.forward;
+        // In the doorway every way out is the right one, the door must not turn around in the middle
+        bool inside = Mathf.Abs(currentProgress) > 0.15f && Touches(playerPos, 0f, 0.1f);
+        if (inside) dirToDoor = FPSController.LocalInstance.WantedWay.sqrMagnitude > 0.01f ? FPSController.LocalInstance.WantedWay.normalized : velocity.normalized;
         float speedTowardDoor = Vector3.Dot(velocity, dirToDoor);
 
         // Also read movement input so pushing still advances the door while blocked by its collider
-        float inputForward = Input.GetAxisRaw("Vertical");
-        float inputRight = Input.GetAxisRaw("Horizontal");
-        Transform playerTransform = FPSController.LocalInstance.transform;
-        Vector3 desiredDir = playerTransform.forward * inputForward + playerTransform.right * inputRight;
+        Vector3 desiredDir = FPSController.LocalInstance.WantedWay;
         desiredDir.y = 0f;
         float inputTowardDoor = desiredDir.sqrMagnitude > 0.01f
             ? Vector3.Dot(desiredDir.normalized, dirToDoor)
@@ -412,7 +485,8 @@ public class Door : MonoBehaviour, IInteractable
 
             float effectiveSpeed = Mathf.Max(speedTowardDoor, inputTowardDoor * bodyPushInputSpeed);
             float pushDelta = (effectiveSpeed / Mathf.Max(0.25f, pushFullRange)) * pushSensitivity * dt;
-            int pushDir = ComputeDirectionAwayFrom(playerPos);
+            // A door that is already open a good bit opens further to the same side, whoever comes
+            int pushDir = Mathf.Abs(currentProgress) > 0.2f ? (currentProgress > 0f ? 1 : -1) : ComputeDirectionAwayFrom(playerPos);
 
             if (Mathf.Abs(targetProgress) < 0.08f)
                 currentDirSign = pushDir;
@@ -441,6 +515,7 @@ public class Door : MonoBehaviour, IInteractable
         if (isBeingPushed)
         {
             releaseTimer -= dt;
+            if (releaseTimer <= 0f && SomebodyInTheWay()) releaseTimer = 0.35f;
             if (releaseTimer <= 0f)
             {
                 isBeingPushed = false;
@@ -456,6 +531,7 @@ public class Door : MonoBehaviour, IInteractable
         else if (usingRemotePush)
         {
             releaseTimer -= dt;
+            if (releaseTimer <= 0f && SomebodyInTheWay()) releaseTimer = 0.35f;
             if (releaseTimer <= 0f)
             {
                 usingRemotePush = false;
@@ -473,6 +549,7 @@ public class Door : MonoBehaviour, IInteractable
         if (delay <= 0f) return;
 
         openIdleTimer += dt;
+        if (openIdleTimer >= delay && SomebodyInTheWay()) openIdleTimer = delay - 0.5f;
         if (openIdleTimer >= delay)
         {
             openIdleTimer = 0f;

@@ -83,9 +83,35 @@ public class House : MonoBehaviour
     /// <summary>Position in the list of all known rooms, -1 for a new one.</summary>
     public static int RoomNumber(int room) => System.Array.IndexOf(German, ItemSpawner.Instance.roomNames[room]);
 
+    // --- Cameras: one in every room, and one in the start hallway, which is no room for items ---
+
+    public static int Hallway => ItemSpawner.Instance.roomNames.Length;
+    public static int Cameras => Hallway + 1;
+    private static Vector2 hallwayEnds; // from the foyer to the last chamber
+    private const float HallwayMiddle = 1.99f;
+
+    public static bool InHallway(Vector3 feet) => Mathf.Abs(feet.y - Origin.y) < 1.3f && Mathf.Abs(feet.x - HallwayMiddle) < 2f && feet.z > hallwayEnds.x && feet.z < hallwayEnds.y;
+
+    /// <summary>Whose camera sees somebody here, -1 for none.</summary>
+    public static int CameraAt(Vector3 feet) => InHallway(feet) ? Hallway : ItemSpawner.Instance.RoomAt(feet);
+
+    public static Vector3 CameraMiddle(int index) => index == Hallway ? new Vector3(HallwayMiddle, Origin.y, (hallwayEnds.x + hallwayEnds.y) * 0.5f) : ItemSpawner.Instance.RoomCenter(index);
+
+    /// <summary>Under the ceiling at the far end, looking along the hallway to the foyer.</summary>
+    public static (Vector3 position, Quaternion rotation, float far) HallwayView
+    {
+        get
+        {
+            Vector3 from = new Vector3(HallwayMiddle, Origin.y + 2.3f, hallwayEnds.y - 2f);
+            if (Physics.Raycast(from, Vector3.forward, out RaycastHit wall, 6f, ~0, QueryTriggerInteraction.Ignore)) from.z = wall.point.z - 0.25f;
+            return (from, Quaternion.LookRotation(new Vector3(0f, -1.9f, -9f)), hallwayEnds.y - hallwayEnds.x + 8f);
+        }
+    }
+
     /// <summary>Name of a room of the ItemSpawner as the players read it.</summary>
     public static string RoomName(int room)
     {
+        if (room == Hallway) return "start hallway";
         string name = ItemSpawner.Instance.roomNames[room];
         int i = System.Array.IndexOf(German, name);
         return i >= 0 ? English[i] : name.ToLowerInvariant();
@@ -130,6 +156,13 @@ public class House : MonoBehaviour
             AddFixture(Fixture.Kind.Screens, i, screens, Vector3.one * 0.6f);
             Vector3 ahead = new Vector3(screens.x - seat.x, 0f, screens.z - seat.z);
             c.chair = new Pose(new Vector3(seat.x, Origin.y, seat.z) + ahead.normalized * 0.04f, Quaternion.LookRotation(ahead));
+        }
+
+        hallwayEnds = new Vector2(float.MaxValue, float.MinValue);
+        foreach (Chamber c in chambers)
+        {
+            hallwayEnds.x = Mathf.Min(hallwayEnds.x, c.portraitFront.z - 2.2f, c.doorFront.z - 2.2f);
+            hallwayEnds.y = Mathf.Max(hallwayEnds.y, c.portraitFront.z + 2.5f, c.doorFront.z + 2.5f);
         }
 
         foreach (Animator dead in GetComponentsInChildren<Animator>()) dead.gameObject.AddComponent<Corpse>();

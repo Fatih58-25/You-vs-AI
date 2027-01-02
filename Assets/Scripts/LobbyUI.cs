@@ -242,14 +242,15 @@ public class LobbyUI : MonoBehaviour
             Color state = player.ready ? readyColor : choosingColor;
             rows[i].dot.color = state;
             rows[i].playerName.text = player.name.ToString();
-            rows[i].state.text = player.ready ? "ready" : "choosing";
+            rows[i].state.text = player.ready ? "ready" : player.character < 0 ? "choosing" : "not ready";
             rows[i].state.color = state;
         }
 
         bool ready = known && me.ready, chosen = known && me.character >= 0;
         readyButton.interactable = chosen;
-        readyBox.color = ready ? new Color(readyColor.r * 0.75f, readyColor.g * 0.75f, readyColor.b * 0.75f) : chosen ? buttonColor : buttonOffColor;
-        readyText.text = ready ? "ready" : chosen ? "ready up" : "choose a character";
+        // The button says what a click does
+        readyBox.color = ready ? buttonColor : chosen ? new Color(readyColor.r * 0.75f, readyColor.g * 0.75f, readyColor.b * 0.75f) : buttonOffColor;
+        readyText.text = ready ? "unready" : chosen ? "ready" : "choose a character";
         readyText.color = new Color(1f, 1f, 1f, chosen ? 1f : 0.45f);
         int needed = GameRules.Developing || GameRules.Instance == null ? 1 : GameRules.Instance.minPlayers;
         infoText.text = lobby.Count < needed ? $"waiting for {needed - lobby.Count} more" : ready ? "click again to change your character" : chosen ? "the game starts when everyone is ready" : "";

@@ -50,7 +50,7 @@ public class GameFlow : MonoBehaviour
     public static bool InputBlocked => MenuOpen || LobbyUI.IsVisible;
     /// <summary>Pause menu, typing, dance wheel or loading screen. The lobby itself does not count.</summary>
     public static bool MenuOpen =>
-        PauseMenuUI.IsOpen || LobbyUI.UsesKeys || RulesUI.Watching || RulesUI.MatchOver || (Instance != null && Instance.loadingVisible);
+        PauseMenuUI.IsOpen || LobbyUI.UsesKeys || TeamTasks.UsesKeys || RulesUI.Watching || RulesUI.MatchOver || (Instance != null && Instance.loadingVisible);
 
     async void Awake()
     {

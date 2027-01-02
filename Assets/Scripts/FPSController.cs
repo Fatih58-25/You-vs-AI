@@ -198,6 +198,15 @@ public class FPSController : NetworkBehaviour
         currentCamBaseY = defaultCamLocalY - (heightDelta * 0.9f);
     }
 
+    /// <summary>Where the keys want to go right now, zero while standing. Also set while something is in the way.</summary>
+    public Vector3 WantedWay { get; private set; }
+
+#if UNITY_EDITOR
+    /// <summary>For tests: walks without a keyboard.</summary>
+    public static Vector2? testInput;
+    public static bool testSprint;
+#endif
+
     void HandleMove()
     {
         if (controller.isGrounded && velocity.y < 0f)
@@ -215,6 +224,9 @@ public class FPSController : NetworkBehaviour
 
         float inputX = Keys.Axis(GameKey.Left, GameKey.Right);
         float inputZ = Keys.Axis(GameKey.Back, GameKey.Forward);
+#if UNITY_EDITOR
+        if (testInput.HasValue) (inputX, inputZ) = (testInput.Value.x, testInput.Value.y);
+#endif
         if (IsDead) inputX = inputZ = 0f;
         bool isMoving = inputX != 0f || inputZ != 0f;
 
@@ -237,11 +249,15 @@ public class FPSController : NetworkBehaviour
                 isSprinting = false;
         }
 
+#if UNITY_EDITOR
+        if (testInput.HasValue) isSprinting = testSprint;
+#endif
         float baseSpeed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
         float currentSpeed = inDanger ? baseSpeed * dangerSpeedMultiplier : baseSpeed;
         if (PlayerStats.LocalInstance != null) currentSpeed *= PlayerStats.LocalInstance.SpeedMultiplier;
 
         Vector3 moveDir = (transform.right * inputX + transform.forward * inputZ).normalized;
+        WantedWay = moveDir;
         controller.Move(moveDir * currentSpeed * Time.deltaTime);
 
         velocity.y += gravity * Time.deltaTime;
